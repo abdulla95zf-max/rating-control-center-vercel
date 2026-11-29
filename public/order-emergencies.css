@@ -25,3 +25,4 @@
 .daily-decision-queue button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .order-emergencies [data-emergency-focus]{scroll-margin-block-start:96px}
 @media(max-width:700px){.daily-decision-queue{margin-inline:16px}.daily-decision-queue li{display:grid;justify-items:start}}
+.emergency-lens-link{min-height:44px;margin-block:.5rem}

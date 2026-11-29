@@ -12,6 +12,8 @@ Current ratings are separate dated snapshots matched on canonical brand/location
 
 Language switch preserves the selected branch. Background renders do not interrupt an expanded branch picker or focused selection controls, and auth reset clears state and invalidates pending work. Uses shared auth-generation protections and scoped server readers. No sensitive branch context is written to browser storage or URLs.
 
+Overview order alerts can open the exact Lens source when the user has Lens access. The navigation resolves the canonical branch and platform source against the scoped active registry. Ambiguous and unverified mappings receive an explicit unavailable message. The target report displays the alert date separately from the saved Lens period and labels the availability of same-day evidence. The navigation stays in memory and uses the ordinary saved Lens request.
+
 Validation: pure core checks cover Persian/English lookup, ambiguity and authorized-scope boundaries, same-platform collisions, null/zero/failed/stale comparisons, zero baseline, independent arithmetic, source identities and exact ratings match. Local synthetic browser checks cover Persian result, English switch, evidence drawer, light/dark and 390px layout. Full suite and deployed checks are recorded in checkpoint64. Synthetic results are not production evidence.
 
 ## Detailed field reports

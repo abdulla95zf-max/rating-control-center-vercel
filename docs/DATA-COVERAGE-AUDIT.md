@@ -14,6 +14,8 @@ For Keeta and Noon, reconciliation requires a unique source, same Keeta account,
 
 The list prioritizes differences, unavailable audit, emergency screening exclusions and missing days. It exposes actual emergency and weekly comparison eligibility separately. Four-week daily completeness is a history screen, not a claim that the separate Lens trend algorithm passed or failed; its exact snapshot/account/period rules still apply.
 
+The audit groups repeated order-coverage gaps by platform and, when verified, Keeta account. A repeated gap is at least two missing or invalid days in the seven completed Dubai dates ending on the audit's expected day. Sources without a full audit window are counted separately. Source-days count branch-platform/date observations and do not count unique calendar days. Recent dates can still receive delayed reports. The summary is computed from the same authorized disclosure payload.
+
 ## Related compact UI changes
 
 Emergency orders now occupy a single closed summary row by default, with count and explicit uncertainty states. Opening reveals compact branch rows; each row's recommended checks and evidence are disclosed together. Filters, detailed coverage, counts, monitor time and all existing measurements remain reachable. In-memory expansion/filter state survives rerenders and clears on auth reset.

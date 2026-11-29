@@ -6,6 +6,18 @@ const context:any={};vm.createContext(context);vm.runInContext(fs.readFileSync('
 const core=context.BranchBriefCore;
 const row=(brand='Kabab Fareej',branch='Ajman',extra={})=>({identity:'TB_AE;123',brand,branch,name:brand+' — '+branch,eligible:true,current:{sales:800,orders:20},previous:{sales:1000,orders:25},...extra});
 const report=(rows:any[])=>({platforms:[{platform:'talabat',state:'SUCCESS',rows}]});
+test('alert navigation requires matching the registered branch and exact platform source',()=>{
+ const source={platform:'talabat',identity:'TB_AE;123',canonicalKey:'kabab fareej|ajman',brand:'Kabab Fareej',branch:'Ajman',storeName:'Kabab Fareej — Ajman'};
+ const coverage={state:'KNOWN',sources:[source]},target={platform:'talabat',key:'talabat:123',branchKey:source.canonicalKey};
+ const groups=core.catalog({...report([row()]),platformCoverage:coverage});
+ assert.equal(core.emergencySelection(groups,target).entry.row.identity,'TB_AE;123');
+ assert.equal(core.emergencySelection(groups,{...target,key:'talabat:999'}),null);
+ assert.equal(core.emergencySelection(groups,{...target,branchKey:'different|ajman'}),null);
+ const duplicate=core.catalog({...report([row(),row('Kabab Fareej','Ajman',{identity:'TB_AE;999'})]),platformCoverage:coverage});
+ assert.equal(core.emergencySelection(duplicate,target),null);
+ const gap=core.catalog({...report([]),platformCoverage:coverage});
+ assert.equal(core.emergencySelection(gap,target).entry.row.reason,'BRANCH_COMPARISON_UNAVAILABLE');
+});
 test('Branch Lens resolves a Persian request only to the unique authorized brand and branch',()=>{
  const groups=core.catalog(report([row(),row('FRB Kabab'),row('Kabab Fareej','Hoshi')]));
  assert.equal(core.find(groups,'برام شعبه عجمان کباب فریج رو تحلیل کن').length,1);

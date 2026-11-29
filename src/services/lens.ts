@@ -1,16 +1,16 @@
 import {attachSnapshotTrends} from './lens-trends.ts';
-import {hasFeature} from '../feature-access.ts';
+import {hasFeature,performanceFeature} from '../feature-access.ts';
 import type {AuthUser} from '../auth.ts';
 import {fetchGrowth} from './growth.ts';
 import {readDeliverooOperations,scopeDeliverooOperations} from './deliveroo-operations.ts';
 import {periodEvidence} from './branch-evidence.ts';
 import {authDatabase,canAccess} from '../auth.ts';
 export async function lensCoverage(user:AuthUser,db:Pick<ReturnType<typeof authDatabase>,'query'>){
- const allowed=['talabat','keeta','noon'].filter(p=>hasFeature(user,p+'.performance'));
+ const allowed=(['talabat','keeta','noon','deliveroo'] as const).filter(p=>hasFeature(user,performanceFeature(p)));
  if(!allowed.length)return {state:'KNOWN',sources:[]};
  const result=await db.query(`SELECT b.id,b.canonical_key,b.brand,b.branch_name,b.display_name,s.source_type,s.source_id
   FROM dashboard_branch_sources s JOIN dashboard_branches b ON b.id=s.branch_id
-  WHERE b.active=true AND s.source_type=ANY($1::text[]) ORDER BY b.id,s.source_type LIMIT 2001`,[allowed.flatMap(p=>['rating:'+p,'performance:'+p])]);
+  WHERE b.active=true AND s.source_type=ANY($1::text[]) ORDER BY b.id,s.source_type LIMIT 2001`,[allowed.flatMap(p=>p==='deliveroo'?['rating:deliveroo']:['rating:'+p,'performance:'+p])]);
  if(result.rows.length>2000)throw Error('LENS_COVERAGE_TOO_LARGE');
  const sources=result.rows.filter(r=>canAccess(user,r.brand,r.id)||canAccess(user,r.brand,r.canonical_key)).map(r=>{
   const platform=r.source_type.split(':')[1];
