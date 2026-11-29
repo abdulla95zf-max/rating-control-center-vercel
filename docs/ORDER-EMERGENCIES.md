@@ -39,6 +39,12 @@ Ranking prioritizes availability, then cancellation/rejection, then the larger r
 
 After this release, an existing emergency without a diagnosis receives one upgrade at the next watchdog check; a persisted insufficient-context diagnosis does not trigger repeated sub-hour scans. Ordinary hourly cadence resumes thereafter. A negative screening result requires at least one actual screen to be evaluable; unrelated cart-only measurements cannot imply that meaningful checks were completed.
 
+## Daily Decisions in Overview
+
+The existing collapsed emergency panel opens to a short queue drawn from the same scoped, saved snapshot. Detected groups appear once in the queue before individual incidents. Individual incidents are ordered by confirmed consecutive days, then by the order shortfall against their own baseline. The queue shows up to three entries and reserves one slot for coverage when authorized sources lack evidence. Each entry opens its evidence in the same panel. The full incident list and its filters remain available below.
+
+Coverage counts assessed, insufficient or unknown, and below-volume sources separately. An empty authorized snapshot calls for a coverage review. Sources with confirmed evidence above the emergency threshold appear in a separate disclosure with their current orders and frozen baseline. This view adds no source reads.
+
 ## Verification
 
 Targeted tests cover exact threshold/volume boundaries, incomplete/duplicate/future data, frozen baselines, stale evidence, scope/grants, durable outbox deduplication and ambiguous delivery, and hourly throttling inside the existing watchdog. Browser preview uses clearly synthetic data, never production evidence. Read-only production source dry-run on Nov 19 confirmed all four SQL readers work; one bounded four-source scan took about 5.3 seconds (network/cold-start dependent), not a measurement of monthly compute savings.
