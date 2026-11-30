@@ -46,3 +46,7 @@ Branch Lens loading uses an inline optical SVG/CSS sequence (orbiting light, ape
 
 
 The shared site visual layer extends Lens’s restrained green/optical language to Overview, Growth, rating, Performance and Reviews mastheads, using context-specific decorative SVG motifs marked aria-hidden. The motifs never represent source measurements. Shared loading emblems gain counter-rotating rings; charts, focus and hover treatments use consistent detail. No data readers, filtering, permissions or calculations change. Reduced-motion disables the added rotations and transitions.
+# Emergency navigation correction — 2026-11-30
+
+Approved display aliases can group Talabat Al Hamidiya 2 with Ajman on other platforms while their persisted canonical keys remain distinct. Emergency navigation verifies the exact target platform/source and its registered canonical key; unrelated platform keys in that display group no longer block navigation. Ambiguous same-platform entries, conflicting registrations for the target source, unknown coverage and unauthorized/missing targets remain rejected. No registry merge, permission expansion, extra request or collection was added. Regression reproduced the rejection before the change; build and 400 tests passed afterward. Authenticated production navigation remains to be checked after deployment.
+

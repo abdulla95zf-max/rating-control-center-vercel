@@ -50,7 +50,7 @@
   const matches=groups.filter(group=>group.coverageKnown&&group.registered?.some(row=>row.canonicalKey===target.branchKey&&row.platform===target.platform&&row.identity===source));
   if(matches.length!==1)return null;
   const group=matches[0],entries=group.entries.filter(entry=>entry.platform===target.platform);
-  if(entries.length>1||entries.some(entry=>entry.row.identity&&entry.row.identity!==source)||group.registered.some(row=>row.canonicalKey&&row.canonicalKey!==target.branchKey))return null;
+  if(entries.length>1||entries.some(entry=>entry.row.identity&&entry.row.identity!==source)||groups.some(candidate=>candidate.registered?.some(row=>row.platform===target.platform&&row.identity===source&&row.canonicalKey!==target.branchKey)))return null;
   return {group,entry:entries[0]};
  }
  function find(groups,query){const q=queryText(query);if(!q)return groups;

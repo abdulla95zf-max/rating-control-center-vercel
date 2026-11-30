@@ -27,6 +27,16 @@ test('Branch Lens resolves a Persian request only to the unique authorized brand
  assert.equal(core.find(groups,'کباب شام عجمان').length,0);
  assert.equal(core.find(groups,'unknown unauthorized store').length,0);
 });
+
+test('alert navigation keeps exact source scope across approved cross-platform display aliases',()=>{
+ const sources=[{platform:'talabat',identity:'TB_AE;729488',canonicalKey:'frb kabab|al hamidiya 2',brand:'FRB Kabab',branch:'Ajman',storeName:'FRB Kabab — Ajman'},
+ {platform:'keeta',identity:'KEETA;1644169480',canonicalKey:'frb kabab|ajman',brand:'FRB Kabab',branch:'Ajman',storeName:'FRB Kabab — Ajman'}];
+ const groups=core.catalog({...report([row('FRB Kabab','Ajman',{identity:'TB_AE;729488'})]),platformCoverage:{state:'KNOWN',sources}});
+ const target={platform:'talabat',key:'talabat:729488',branchKey:'frb kabab|al hamidiya 2'};
+ assert.equal(core.emergencySelection(groups,target)?.entry.row.identity,'TB_AE;729488');
+ const conflict=core.catalog({...report([row('FRB Kabab','Ajman',{identity:'TB_AE;729488'})]),platformCoverage:{state:'KNOWN',sources:[...sources,{...sources[0],canonicalKey:'another|branch'}]}});
+ assert.equal(core.emergencySelection(conflict,target),null);
+});
 test('same-platform branch collisions are not merged into a trusted comparison',()=>{
  const groups=core.catalog(report([row(),row('Kabab Fareej','Ajman',{identity:'TB_AE;999'})]));
  assert.equal(groups.length,1);assert.equal(groups[0].entries.length,2);
