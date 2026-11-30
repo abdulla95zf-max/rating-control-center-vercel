@@ -1,0 +1,7 @@
+# Emergency coverage investigation — 2026-11-30
+
+Read-only inspection of the 07:45 UTC saved monitor snapshot confirmed 125 sources: 44 assessed, 57 unknown/insufficient and 24 below minimum volume. The 57 exclusions were: Noon 22 missing complete baseline; Keeta 23 (eight stale Shawarma, five invalid/missing current days, ten incomplete baselines); Talabat ten (two stale, seven missing/invalid current days, one incomplete baseline); Deliveroo two without current reports. These are source/branch observations, not unique physical branches or proven operational outages.
+
+Noon daily snapshot metadata confirmed November 22 was absent across the account. Existing workflow run 46382310810 collected exactly 2026-11-22 for 22 stores and confirmed storage. A separate read-only evaluation using the actual emergency reader/policy then returned 3 NORMAL and 19 LOW_VOLUME, zero source errors and zero incomplete baselines for Noon. It wrote no monitor snapshot or Telegram events. The regular monitor must refresh before dashboard counts reflect this repair; historic exclusions remain truthful until then.
+
+The Lens navigation fault and verification are recorded in BRANCH-LENS.md. Other historical gaps remain unknown rather than fabricated zeros. Keeta recovery is tracked in its collector repository's docs/COST-CONTROL-2026-11-30.md. No screening threshold, collector schedule, registry identity or user grant was changed by this dashboard repair.
