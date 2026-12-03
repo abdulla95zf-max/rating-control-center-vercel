@@ -20,7 +20,7 @@ test('Talabat caches transferable rows without copying driver parser functions',
 });
 test('Keeta direct historical comparison removes dependency on an old snapshot and stays scoped',async()=>{
  const comparison={from:p.previousFrom,to:p.previousTo,sales:8029,orders:110,verifiedBy:'SOURCE_CHANGE_RATIOS'};
- const data:any={state:'SUCCESS',snapshot:{periodFrom:p.from,periodTo:p.to,comparisonFrom:p.previousFrom,comparisonTo:p.previousTo,observedAt:now.toISOString(),shops:[{shopId:'1',business:{shop_income:'10,183.50',shop_valid_order_num:'130'},businessComparison:comparison},{shopId:'2',shopName:'Forbidden',businessComparison:comparison}]}};
+ const data:any={state:'SUCCESS',snapshot:{periodFrom:p.from,periodTo:p.to,comparisonFrom:p.previousFrom,comparisonTo:p.previousTo,observedAt:now.toISOString(),accountCoverage:{included:['kabab-fareej'],missing:[]},shops:[{shopId:'1',business:{shop_income:'10,183.50',shop_valid_order_num:'130'},businessComparison:comparison},{shopId:'2',shopName:'Forbidden',businessComparison:comparison}]}};
  data.snapshot=scopeKeetaSnapshot(data.snapshot,new Set(['1']));
  const result=await readKeetaGrowth(data,{query:async()=>assert.fail('No historical database read needed')},now);
  assert.equal(result.rows.length,1);assert.equal(result.rows[0].previous.sales,8029);assert.equal(result.rows[0].ordersDelta,20);assert.equal(result.rows[0].delta,2154.5);assert.ok(!JSON.stringify(result).includes('Forbidden'));

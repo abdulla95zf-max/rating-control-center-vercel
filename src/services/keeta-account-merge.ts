@@ -9,6 +9,11 @@ export function keetaAccountShopName(accountKey:unknown,value:unknown){
  branch=branch.replace(/^\s*[-_:–—,]+\s*/,'').trim();
  return label+(branch?' — '+branch:'');
 }
+/** Coverage flags of exactly the given account reports; no other account contributes. */
+export function aggregateKeetaCoverage(reports:{coverage?:any}[]){
+ const all=(key:string)=>reports.every(r=>r.coverage?.[key]===true),sum=(key:string)=>reports.reduce((n,r)=>n+Number(r.coverage?.[key]??0),0);
+ return {frequencyContextVerified:all('frequencyContextVerified'),business:all('business'),service:all('service'),opening:sum('opening'),ready:sum('ready'),customers:Math.min(...reports.map(r=>Number(r.coverage?.customers??0))),items:all('items'),itemStores:sum('itemStores')};
+}
 export function mergeKeetaAccounts(input:{accountKey?:string;payload:any;observedAt:unknown}[]){
  const allowed=['kabab-fareej','frb-shawarma','frb-kabab','taazaa-mumbai','kabab-al-sham'];
  const latest=new Map<string,{accountKey:string;payload:any;observedAt:string}>();
@@ -27,7 +32,11 @@ export function mergeKeetaAccounts(input:{accountKey?:string;payload:any;observe
  if(!rows.length)return null;
  const first=rows[0]!,same=(p:any)=>['periodFrom','periodTo','comparisonFrom','comparisonTo'].every(k=>p[k]===first.payload[k]);
  const included=rows.filter(r=>same(r.payload)),missing=rows.filter(r=>!same(r.payload)).map(r=>r.accountKey);
- if(rows.length===1)return {...first.payload,itemsByShop:first.payload.itemsByShop??[],observedAt:first.observedAt};
+ // No authoritative list of expected accounts exists here, so completeness is never claimed.
+ // missingAccountShops is internal: scoping uses it for authorization and removes it.
+ const accountCoverage={completeness:'UNKNOWN' as const,included:included.map(r=>r.accountKey),missing};
+ if(rows.length===1)return {...first.payload,itemsByShop:first.payload.itemsByShop??[],observedAt:first.observedAt,accountCoverage};
+ const missingAccountShops=rows.filter(r=>!same(r.payload)).map(r=>({accountKey:r.accountKey,shopIds:r.payload.shops.map((s:any)=>String(s.shopId))}));
  const seen=new Set<string>(),shops:any[]=[],byShop:any[]=[],itemsByShop:any[]=[],accountReports:any[]=[];
  for(const row of included){
   const p=row.payload,ids=p.shops.map((s:any)=>String(s.shopId)),own=new Set(ids);
@@ -39,8 +48,7 @@ export function mergeKeetaAccounts(input:{accountKey?:string;payload:any;observe
   accountReports.push({accountKey:row.accountKey,shopIds:ids,observedAt:row.observedAt,customers:{pay:p.customers.pay??[],frequency:p.customers.frequency??[],conversion:p.customers.conversion??[]},items:p.items,coverage:p.coverage??{}});
  }
  if(shops.length>500)throw Error('KEETA_ACCOUNT_SCOPE_CONFLICT');
- const all=(key:string)=>included.every(r=>r.payload.coverage?.[key]===true),sum=(key:string)=>included.reduce((n,r)=>n+Number(r.payload.coverage?.[key]??0),0);
  const observedAt=included.map(r=>r.observedAt).sort()[0]!;
  return {...first.payload,observedAt,shops,customers:{pay:[],frequency:[],conversion:[],byShop},items:[],itemsByShop,accountReports,
-  accountCoverage:{included:included.map(r=>r.accountKey),missing},coverage:{frequencyContextVerified:all('frequencyContextVerified'),business:all('business'),service:all('service'),opening:sum('opening'),ready:sum('ready'),customers:Math.min(...included.map(r=>Number(r.payload.coverage?.customers??0))),items:all('items'),itemStores:sum('itemStores')}};
+  accountCoverage,...(missingAccountShops.length?{missingAccountShops}:{}),coverage:aggregateKeetaCoverage(included.map(r=>r.payload))};
 }
