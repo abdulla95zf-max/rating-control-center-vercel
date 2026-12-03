@@ -1,6 +1,7 @@
 import {growthNumber,validGrowthPeriod} from './growth.ts';
 import {reportRead,reportKey} from './report-read-cache.ts';
 import {canonicalHeaderSql} from './report-headers.ts';
+import {noonObservationReason} from './noon-observation.ts';
 
 const day=(d:string,n:number)=>new Date(Date.parse(d+'T00:00:00Z')+n*86400000).toISOString().slice(0,10);
 export function trendWindows(to:string){return [3,2,1,0].map(i=>({from:day(to,-i*7-6),to:day(to,-i*7)}));}
@@ -63,7 +64,7 @@ export async function attachSnapshotTrends(data:any,db:any){
      WHERE 'KEETA;'||(shop->>'shopId')=ANY($2::text[]) AND payload->>'periodFrom'=period_from::text AND payload->>'periodTo'=period_to::text LIMIT 2001`:
     `WITH latest AS (SELECT DISTINCT ON (period_from,period_to) * FROM noon_performance_snapshots
       WHERE period_to=ANY($1::date[]) AND period_to-period_from=6 ORDER BY period_from,period_to,observed_at DESC,created_at DESC,id DESC)
-     SELECT period_from::text AS "from",period_to::text AS "to",observed_at::text AS "observedAt",id::text AS revision,
+     SELECT period_from::text AS "from",period_to::text AS "to",observed_at::text AS "observedAt",payload->>'observedAt' AS "capturedAt",id::text AS revision,
       'NOON;'||(report->>'restaurantId')||';'||(report->>'outletCode') AS identity,
       report->'dashboard'->'salesInsights'->'mainInsights'->>'revenue' AS sales,
       report->'dashboard'->'salesInsights'->'mainInsights'->>'ordersCount' AS orders
@@ -77,6 +78,8 @@ export async function attachSnapshotTrends(data:any,db:any){
     const matches=rows.filter((x:any)=>x.identity===r.identity&&x.from===w.from&&x.to===w.to);
     if(matches.length!==1)return !matches.length&&comparisonPoint(w,r,p)||trendPoint(w,null,null,{reason:matches.length?'SOURCE_AMBIGUOUS':'REPORT_MISSING'});
     const x=matches[0];if(p.platform==='keeta'&&r.accountKey&&r.accountKey!==x.account)return trendPoint(w,null,null,{reason:'SOURCE_AMBIGUOUS'});
+    const timing=p.platform==='noon'?noonObservationReason(x.capturedAt,x.to):null;
+    if(timing)return trendPoint(w,null,null,{reason:timing,observedAt:x.observedAt,revision:x.revision});
     return trendPoint(w,x.sales,x.orders,{observedAt:x.observedAt,revision:x.revision,account:x.account??null});
    })}}))};
   }catch{return {...p,rows:p.rows.map((r:any)=>({...r,trend:{state:'ERROR',weeks:windows.map(w=>comparisonPoint(w,r,p)||trendPoint(w,null,null,{reason:'HISTORY_READ_FAILED'})),reason:'HISTORY_READ_FAILED'}}))};}
