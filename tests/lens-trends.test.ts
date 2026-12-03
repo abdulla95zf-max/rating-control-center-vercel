@@ -27,7 +27,7 @@ test('snapshot SQL projects authorized metrics, keeps latest revisions, rejects 
  CREATE TABLE noon_performance_snapshots(period_from date,period_to date,observed_at timestamptz,created_at timestamptz,id text,payload jsonb);`);
  const payload=(sales:number)=>({periodFrom:period.from,periodTo:period.to,shops:[{shopId:'1',business:{shop_income:sales,shop_valid_order_num:25}},{shopId:'forbidden',business:{shop_income:999,shop_valid_order_num:2}}]});
  for(const [time,id,sales] of [['2026-11-04T01:00Z','old',100],['2026-11-04T02:00Z','new',200]] as const)await pg.query('INSERT INTO keeta_performance_snapshots VALUES ($1,$2,$3,$4,$5,$6)',[period.from,period.to,time,id,'frb-kabab',JSON.stringify(payload(sales))]);
- const noon={reports:[{scope:'STORE',restaurantId:'r',outletCode:'o',dashboard:{startDate:period.from,endDate:period.to,salesInsights:{mainInsights:{revenue:300,ordersCount:30}}}}]};
+ const noon={observedAt:'2026-11-04T02:00:00.000Z',reports:[{scope:'STORE',restaurantId:'r',outletCode:'o',dashboard:{startDate:period.from,endDate:period.to,salesInsights:{mainInsights:{revenue:300,ordersCount:30}}}}]};
  await pg.query('INSERT INTO noon_performance_snapshots VALUES($1,$2,$3,$3,$4,$5)',[period.from,period.to,'2026-11-04T02:00Z','n',JSON.stringify(noon)]);
  const db={query:async(q:any)=>{assert.match(q.text,/ANY\(\$2::text\[\]\)/);return pg.query(q.text,q.values);}};
  const input={platforms:[{platform:'keeta',state:'SUCCESS',period,rows:[{identity:'KEETA;1',accountKey:'frb-kabab'}]},{platform:'noon',state:'SUCCESS',period,rows:[{identity:'NOON;r;o'}]}]};

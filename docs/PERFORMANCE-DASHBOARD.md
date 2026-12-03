@@ -89,3 +89,21 @@ No live Neon, Vercel, GitHub, Telegram or Talabat operations are performed by th
 
 Chromium UI checks passed with synthetic data at 1440px and 390px: filters, date
 selection, metric views, details, cache reuse, error/retry and no horizontal overflow.
+
+## Noon observation time — 2026-12-03
+
+Each saved Noon snapshot is judged only by its own `observedAt` against a period end in Asia/Dubai (`src/services/noon-observation.ts`). The result does not change as time passes.
+
+| Observation | Condition | Comparison |
+| --- | --- | --- |
+| `AFTER_PERIOD_END` | Dubai date of `observedAt` is later than the period end | Existing rules |
+| `BEFORE_PERIOD_END` | Same Dubai date or earlier; reason `OBSERVED_BEFORE_PERIOD_END` | Excluded |
+| `UNKNOWN` | Missing or invalid time or date; reason `OBSERVATION_TIME_UNKNOWN` | Excluded |
+
+- A comparison needs both sides: the current and comparison period ends. The saved-report API returns this single result as `snapshot.comparisonReason` (`null` when comparable); a missing field is treated as not comparable.
+- Growth also keeps its own rules (two 7-day periods, report and collection age); the Performance page does not apply them.
+- A Growth comparison uses the source's embedded previous values, observed with the current report. A Lens trend week uses its separately saved report, so that week can be a gap while Growth stays comparable. Every weekly trend point uses its own snapshot.
+- Excluded saved reports and Growth rows keep current values; every `*Previous` field and series is omitted. Excluded trend weeks are gaps with the reason.
+- `AFTER_PERIOD_END` is a time condition only. It does not verify that Noon data is final or complete.
+- Dashboard request `COMPLETE`/cached status is unchanged and does not describe data completeness. No collection or extra request is triggered.
+- Talabat and Keeta rules are unchanged.
