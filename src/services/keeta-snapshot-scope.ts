@@ -1,4 +1,17 @@
 import {aggregateKeetaCoverage} from './keeta-account-merge.ts';
+import {COVERAGE_DATASETS,validatedBrandCoverage,validatedDatasetCoverage} from './keeta-dataset-coverage.ts';
+
+/** States only, for the visible branches only: each branch from its own validated row, UNKNOWN
+ * without one. Brand states follow the existing brand access rule and never come from branches.
+ * Raw datasetCoverage and source reasons are not returned. */
+function coverageView(snapshot:any,shops:any[],accountReports:any[],oneAccount:any,brandScopeAvailable:boolean){
+ const coverage=validatedDatasetCoverage(snapshot.datasetCoverage,(snapshot.shops??[]).map((s:any)=>s?.shopId),true);
+ const brandOf=(value:unknown)=>{const brand=validatedBrandCoverage(value,true);return Object.fromEntries(COVERAGE_DATASETS.map(d=>[d,brand?brand[d].state:'UNKNOWN']));};
+ const rows=shops.map((shop:any)=>{const own=coverage?.shops.find(row=>row.shopId===String(shop.shopId));return {shopId:String(shop.shopId),...Object.fromEntries(COVERAGE_DATASETS.map(d=>[d,own?own[d]:'UNKNOWN']))};});
+ const brand=oneAccount?brandOf(oneAccount.datasetCoverageBrand):brandScopeAvailable&&!snapshot.accountReports?brandOf(coverage?.brand):null;
+ return {version:1,shops:rows,brand,...(snapshot.accountReports?{accountBrands:Object.fromEntries(accountReports.map((a:any)=>[a.accountKey,brandOf(a.datasetCoverageBrand)]))}:{})};
+}
+const withoutCoverage=(reports:any[])=>reports.map(({datasetCoverageBrand:_,...report})=>report);
 
 /** Counts that are defined per branch, over the visible branches only. A value without a
  * per-branch source is left out; account-wide flags and counts are never carried over. */
@@ -26,9 +39,11 @@ export function scopeKeetaSnapshot(snapshot:any,allowedIds:ReadonlySet<string>,v
  const single:unknown[]=!snapshot.accountReports&&snapshot.accountCoverage?.included?.length===1?snapshot.accountCoverage.included:[];
  const accountCoverage=snapshot.accountCoverage&&{completeness:'UNKNOWN',included:snapshot.accountReports?holders.map(a=>a.accountKey):shops.length?single:[],
   missing:(snapshot.accountCoverage.missing??[]).filter((key:string)=>visibleMissing.has(key))};
+ const datasetCoverage=coverageView(snapshot,shops,accountReports,oneAccount,brandScopeAvailable);
  if(!restricted){
-  const result={...snapshot,shops,customers,coverage:oneAccount?oneAccount.coverage:snapshot.coverage,items,itemsByShop,brandScopeAvailable};
-  if(snapshot.accountReports)result.accountReports=accountReports;
+  const result={...snapshot,shops,customers,coverage:oneAccount?oneAccount.coverage:snapshot.coverage,items,itemsByShop,brandScopeAvailable,coverageView:datasetCoverage};
+  delete result.datasetCoverage;
+  if(snapshot.accountReports)result.accountReports=withoutCoverage(accountReports);
   if(accountCoverage)result.accountCoverage=accountCoverage;
   delete result.missingAccountShops;
   return result;
@@ -39,6 +54,6 @@ export function scopeKeetaSnapshot(snapshot:any,allowedIds:ReadonlySet<string>,v
  const observedAt=!attributable?null:snapshot.accountReports?holders.map(a=>a.observedAt).sort()[0]??null:snapshot.observedAt??null;
  const coverage=wholeAccounts?(holders.length===1?holders[0].coverage:aggregateKeetaCoverage(holders)):branchCoverage(shops,snapshot.itemsByShop);
  const period=Object.fromEntries(['version','platform','period','periodFrom','periodTo','comparisonFrom','comparisonTo'].filter(key=>key in snapshot).map(key=>[key,snapshot[key]]));
- return {...period,observedAt,shops,customers:{pay:customers.pay??[],frequency:customers.frequency??[],conversion:customers.conversion??[],byShop},items,itemsByShop,coverage,brandScopeAvailable,
-  ...(snapshot.accountReports?{accountReports}:{}),...(accountCoverage?{accountCoverage}:{})} as any;
+ return {...period,observedAt,shops,customers:{pay:customers.pay??[],frequency:customers.frequency??[],conversion:customers.conversion??[],byShop},items,itemsByShop,coverage,brandScopeAvailable,coverageView:datasetCoverage,
+  ...(snapshot.accountReports?{accountReports:withoutCoverage(accountReports)}:{}),...(accountCoverage?{accountCoverage}:{})} as any;
 }
