@@ -65,6 +65,43 @@ export function coreAccepted(value:any,event:Event){
  return value?.eventId===event.eventId&&update&&['applied','duplicate'].includes(update.status)&&update.unmapped===0&&Number.isSafeInteger(update.updates)&&update.updates>=0&&update.updates<=event.ratings.length;
 }
 
+/** Fixed, content-free reasons for "no valid acknowledgement". Never derived from receiver text. */
+export const coreFailureReasons=['TIMEOUT','TRANSPORT','HTTP_STATUS','RESPONSE_INVALID','RESPONSE_TOO_LARGE','BODY_TOO_LARGE','SIGNING_INVALID',
+ 'ACK_MALFORMED','ACK_EVENT_MISMATCH','ACK_STATUS_NOT_APPLIED','ACK_UNMAPPED','ACK_UPDATES_INVALID','UNCLASSIFIED'] as const;
+export type CoreFailureReason=typeof coreFailureReasons[number];
+/** Carries a fixed reason; `message` keeps the pre-existing code so existing behaviour is unchanged. */
+export class CoreDeliveryError extends Error{
+ readonly reason:CoreFailureReason;readonly httpStatus:number|undefined;
+ constructor(message:string,reason:CoreFailureReason,httpStatus?:number){super(message);this.name='CoreDeliveryError';this.reason=reason;this.httpStatus=httpStatus;}
+}
+/** Same decision as coreAccepted (kept unchanged above), plus the first failed rule as a fixed reason. */
+export function coreAcknowledgement(value:any,event:Event):{accepted:true}|{accepted:false;reason:CoreFailureReason}{
+ if(coreAccepted(value,event))return {accepted:true};
+ const update=value?.ratingUpdate;
+ const reason:CoreFailureReason=!value||typeof value!=='object'||!update||typeof update!=='object'?'ACK_MALFORMED'
+  :value.eventId!==event.eventId?'ACK_EVENT_MISMATCH'
+  :!['applied','duplicate'].includes(update.status)?'ACK_STATUS_NOT_APPLIED'
+  :update.unmapped!==0?'ACK_UNMAPPED':'ACK_UPDATES_INVALID';
+ return {accepted:false,reason};
+}
+const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+/** Allowlist by value, not by field name: anything that does not match its exact shape is omitted. */
+export function deliveryDiagnostics(input:{reason?:unknown;eventId?:unknown;sequence?:unknown;attempts?:unknown;httpStatus?:unknown}){
+ const out:{reason?:CoreFailureReason;eventId?:string;sequence?:number;attempts?:number;httpStatus?:number}={};
+ if(coreFailureReasons.includes(input.reason as CoreFailureReason))out.reason=input.reason as CoreFailureReason;
+ if(typeof input.eventId==='string'&&UUID.test(input.eventId))out.eventId=input.eventId;
+ if(Number.isSafeInteger(input.sequence)&&(input.sequence as number)>0)out.sequence=input.sequence as number;
+ if(Number.isSafeInteger(input.attempts)&&(input.attempts as number)>=0)out.attempts=input.attempts as number;
+ if(Number.isInteger(input.httpStatus)&&(input.httpStatus as number)>=100&&(input.httpStatus as number)<=599)out.httpStatus=input.httpStatus as number;
+ return out;
+}
+function failureOf(error:unknown):{reason:CoreFailureReason;httpStatus?:number}{
+ try{
+  if(error instanceof CoreDeliveryError&&coreFailureReasons.includes(error.reason))return error.httpStatus===undefined?{reason:error.reason}:{reason:error.reason,httpStatus:error.httpStatus};
+ }catch{/* diagnostics never affect delivery */}
+ return {reason:'UNCLASSIFIED'};
+}
+
 export async function runCoreDelivery(store:CoreDeliveryStore,read:()=>Promise<CoreRating[]>,deliver:(event:Event,rawBody:string)=>Promise<unknown>,now:()=>number=Date.now){
  const claim=await store.claim();if(!claim)return {code:'BUSY'};
  let state=claim.state;
@@ -81,31 +118,46 @@ export async function runCoreDelivery(store:CoreDeliveryStore,read:()=>Promise<C
   }
   const pending=state.pending;
   if(!pending)return {code:'IDLE'};
-  if(pending.nextAttempt>now())return {code:'BACKOFF',attempts:pending.attempts};
+  // BACKOFF means the event is still pending and nothing was sent in this call; it is not a delivery.
+  if(pending.nextAttempt>now())return {code:'BACKOFF',...deliveryDiagnostics({eventId:pending.event.eventId,sequence:pending.event.sequence}),attempts:pending.attempts};
   // Persist attempt before sending. Same event/body/sequence survives ambiguous failures.
   state={...state,pending:{...pending,attempts:pending.attempts+1,nextAttempt:now()+Math.min(3600000,60000*2**Math.min(pending.attempts,6))}};
   await store.save(claim,state,claim.handled);
-  let accepted=false;
-  try{accepted=coreAccepted(await deliver(pending.event,pending.rawBody),pending.event);}catch{/* Retry durable event, never collection. */}
-  if(!accepted){await store.save(claim,{...state,lastError:'CORE_NOT_APPLIED'},claim.handled);return {code:'RETRY_PENDING',eventId:pending.event.eventId,attempts:state.pending!.attempts};}
+  let accepted=false;let failure:{reason:CoreFailureReason;httpStatus?:number}={reason:'UNCLASSIFIED'};
+  try{
+   const value=await deliver(pending.event,pending.rawBody);
+   accepted=coreAccepted(value,pending.event);
+   if(!accepted)try{const ack=coreAcknowledgement(value,pending.event);if(!ack.accepted)failure={reason:ack.reason};}catch{/* stays UNCLASSIFIED */}
+  }catch(error){/* Retry durable event, never collection. */failure=failureOf(error);}
+  if(!accepted){
+   await store.save(claim,{...state,lastError:'CORE_NOT_APPLIED'},claim.handled);
+   let details={};try{details=deliveryDiagnostics({...failure,sequence:pending.event.sequence});}catch{/* diagnostics never affect delivery */}
+   return {code:'RETRY_PENDING',...details,eventId:pending.event.eventId,attempts:state.pending!.attempts};
+  }
   await store.save(claim,{...state,pending:null,baseline:pending.event.ratings,fingerprint:pending.fingerprint,lastSuccess:new Date(now()).toISOString(),lastError:null},claim.handled);
-  return {code:'APPLIED',eventId:pending.event.eventId,ratings:pending.event.ratings.length};
+  return {code:'APPLIED',eventId:pending.event.eventId,...deliveryDiagnostics({sequence:pending.event.sequence}),ratings:pending.event.ratings.length};
  }finally{await store.release(claim);}
 }
 
 /** Pinned HTTPS hostname is the approved Google receiver. TLS verification stays enabled. */
 export function deliverCoreEvent(event:Event,secret:string,body=JSON.stringify(event)):Promise<unknown>{
- if(Buffer.byteLength(body)>2000000)throw Error('CORE_BODY_LIMIT');
- const timestamp=Math.floor(Date.now()/1000),signature=signCoreWebhook(body,secret,timestamp);
+ if(Buffer.byteLength(body)>2000000)throw new CoreDeliveryError('CORE_BODY_LIMIT','BODY_TOO_LARGE');
+ let timestamp:number,signature:string;
+ try{timestamp=Math.floor(Date.now()/1000);signature=signCoreWebhook(body,secret,timestamp);}
+ catch{throw new CoreDeliveryError('WEBHOOK_SIGNING_INVALID','SIGNING_INVALID');}
  return new Promise((resolve,reject)=>{
+  // The first local cause wins; a later generic socket error must not overwrite it. Raw errors are never kept.
+  let cause:CoreFailureReason|undefined;
+  const stop=(reason:CoreFailureReason,message:string)=>{cause??=reason;req.destroy(Error(message));};
   const req=https.request(coreReceiver,{method:'POST',agent:false,rejectUnauthorized:true,headers:{'Content-Type':'application/json','Content-Length':Buffer.byteLength(body),'X-RCC-Timestamp':String(timestamp),'X-RCC-Signature':signature,'X-RCC-Event-Id':event.eventId}},response=>{
    const chunks:Buffer[]=[];let bytes=0;
-   response.on('error',()=>reject(Error('CORE_RESPONSE_FAILED')));
-   response.on('data',(chunk:Buffer)=>{bytes+=chunk.length;if(bytes>65536){req.destroy(Error('CORE_RESPONSE_LIMIT'));return;}chunks.push(chunk);});
-   response.on('end',()=>{if(response.statusCode!==200)return reject(Error('CORE_HTTP_FAILED'));try{resolve(JSON.parse(Buffer.concat(chunks).toString('utf8')));}catch{reject(Error('CORE_RESPONSE_INVALID'));}});
+   const status=response.statusCode;
+   response.on('error',()=>reject(new CoreDeliveryError('CORE_RESPONSE_FAILED',cause??'TRANSPORT')));
+   response.on('data',(chunk:Buffer)=>{bytes+=chunk.length;if(bytes>65536){stop('RESPONSE_TOO_LARGE','CORE_RESPONSE_LIMIT');return;}chunks.push(chunk);});
+   response.on('end',()=>{if(response.statusCode!==200)return reject(new CoreDeliveryError('CORE_HTTP_FAILED','HTTP_STATUS',status));try{resolve(JSON.parse(Buffer.concat(chunks).toString('utf8')));}catch{reject(new CoreDeliveryError('CORE_RESPONSE_INVALID','RESPONSE_INVALID'));}});
   });
   // Wall-clock bound includes DNS/connect/TLS, not just socket inactivity.
-  const timer=setTimeout(()=>req.destroy(Error('CORE_TIMEOUT')),6000);req.on('close',()=>clearTimeout(timer));req.on('error',()=>reject(Error('CORE_TRANSPORT_FAILED')));req.end(body);
+  const timer=setTimeout(()=>stop('TIMEOUT','CORE_TIMEOUT'),6000);req.on('close',()=>clearTimeout(timer));req.on('error',()=>reject(new CoreDeliveryError('CORE_TRANSPORT_FAILED',cause??'TRANSPORT')));req.end(body);
  });
 }
 

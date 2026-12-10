@@ -23,7 +23,17 @@ jobs:
             if(!secret||!/^[-_A-Za-z0-9]{43,512}$/.test(secret))throw Error();
             const r=await fetch('https://frb-rcc.vercel.app/api/config?core-dispatch=1&retry=1',{method:'POST',headers:{authorization:'Bearer '+secret},redirect:'error',signal:AbortSignal.timeout(29000)});
             const v=await r.json();
-            console.log(JSON.stringify({httpStatus:r.status,code:v.code||v.error||'UNKNOWN',ratings:v.ratings??null}));
+            // Print only allowlisted values of an exact shape; anything else in the body is ignored.
+            const reasons=['TIMEOUT','TRANSPORT','HTTP_STATUS','RESPONSE_INVALID','RESPONSE_TOO_LARGE','BODY_TOO_LARGE','SIGNING_INVALID','ACK_MALFORMED','ACK_EVENT_MISMATCH','ACK_STATUS_NOT_APPLIED','ACK_UNMAPPED','ACK_UPDATES_INVALID','UNCLASSIFIED'];
+            // Closed list: every code or error this endpoint (createCoreDeliveryHandler) can return.
+            const codes=['APPLIED','UNCHANGED','IDLE','BACKOFF','RETRY_PENDING','SOURCE_INCOMPLETE','BUSY','METHOD_NOT_ALLOWED','UNAUTHORIZED','CORE_DISABLED','INVALID_REQUEST','CORE_DELIVERY_FAILED'];
+            const raw=v.code||v.error,code=codes.includes(raw)?raw:'UNKNOWN',int=(x,min,max)=>Number.isSafeInteger(x)&&x>=min&&x<=max?x:undefined;
+            const line={httpStatus:r.status,code,ratings:int(v.ratings,0,10000)??null,
+              reason:reasons.includes(v.reason)?v.reason:undefined,
+              eventId:typeof v.eventId==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(v.eventId)?v.eventId:undefined,
+              sequence:int(v.sequence,1,Number.MAX_SAFE_INTEGER),attempts:int(v.attempts,0,Number.MAX_SAFE_INTEGER),coreHttpStatus:int(v.httpStatus,100,599)};
+            console.log(JSON.stringify(line));
+            if(code==='BACKOFF')console.log('BACKOFF: an event is still pending and nothing was sent in this run. This is not a successful delivery.');
             if(!r.ok)process.exitCode=1;
           }catch{console.error('Core retry failed; check protected sender health.');process.exitCode=1;}
           NODE

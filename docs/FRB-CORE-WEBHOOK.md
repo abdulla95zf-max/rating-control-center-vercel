@@ -26,6 +26,8 @@ Pause by setting `CORE_WEBHOOK_ENABLED=0` and redeploying. Pending data stays du
 
 Owner dashboard: `/core-integration.html` (link Core in the owner account menu). Template API: authenticated GET `/api/config?integration=core-webhook`; owner session only. Ordinary admins and the Core read API key do not grant setup access. The downloadable verifier is generic public code and contains no production credential.
 
+Delivery outcome codes, failure reasons and the fields returned on the protected dispatch path: [CORE-DELIVERY-DIAGNOSTICS.md](CORE-DELIVERY-DIAGNOSTICS.md).
+
 ## Agreed business data
 
 Only rating numbers and brand/branch/source identity metadata are transmitted. Review counts, observation/sync timestamps, freshness and report metadata are not trigger fields. Unchanged semantic state produces no change event. A null rating means unavailable, never zero. Read failures, partial source responses and missing records caused by an outage must NOT be treated as removals. Branch identity is the RCC registry ID, with the existing catalog's physical-location review limitations preserved.
