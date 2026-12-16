@@ -1,0 +1,14 @@
+#dailyOrders{width:min(94vw,980px);padding:18px;box-sizing:border-box;border:1px solid var(--line);border-radius:16px;background:var(--panel);color:var(--text)}
+#dailyOrders::backdrop{background:#06271f88}
+#dailyOrders button{float:right;cursor:pointer;padding:6px 12px}
+#dailyOrders h2{font:600 17px/1.5 system-ui;margin:0 70px 12px 0}
+#dailyOrders section{clear:both;overflow:auto;max-height:68dvh}
+#dailyOrders table{width:100%;min-width:0;border-collapse:collapse;font:14px system-ui;font-variant-numeric:tabular-nums}
+#dailyOrders :is(td,th){text-align:right;padding:8px;white-space:nowrap;border-bottom:1px solid #85998b55}
+#dailyOrders :is(td,th):first-child{text-align:left}
+#dailyOrders thead th{z-index:1;position:sticky;top:0;background:#105342;color:white}
+#dailyOrders tr:hover{background:#439c7822}
+#openOrders[hidden]{display:none}
+#dailyOrders tbody th{background:#31876929;color:inherit;font-weight:700;border-top:2px solid #438b74}
+#dailyOrders :is(td,th):first-child{white-space:normal;min-width:88px}
+@media(max-width:600px){#dailyOrders{width:100vw;max-width:96vw;padding:10px}#dailyOrders table{font-size:11px}#dailyOrders :is(td,th){padding:7px 3px;font-size:11px}}

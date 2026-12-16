@@ -51,8 +51,8 @@ noon:queries.noon.replace('NULL AS context',`jsonb_build_object('visits',x->'das
 deliveroo:queries.deliveroo.replace('NULL AS context',`jsonb_build_object('rejected',(SELECT jsonb_agg(p2->'value') FROM jsonb_array_elements(x->'metrics') m2 CROSS JOIN LATERAL jsonb_array_elements(CASE WHEN jsonb_typeof(m2->'series')='array' THEN m2->'series' ELSE '[]'::jsonb END) p2 WHERE m2->>'name'='total_rejected_orders' AND p2->'time'=p->'time')) AS context`).replace("WHERE m->>'name'='total_orders'","WHERE m->>'name'='total_orders' AND 'DELIVEROO;'||(x->>'orgId')||';'||(x->>'storeId')=ANY($3::text[])")
 };
 /** Read saved daily evidence only. No collection, registration, portal calls or inferred missing days. */
-export async function readEmergencySeries(db:EmergencyDatabase,now:Date,env:NodeJS.ProcessEnv=process.env){
- const roster=await emergencyRoster(db),to=calendarDay(dubaiDay(now),-1),from=calendarDay(to,-34),sourceErrors:EmergencySnapshot['sourceErrors']={};
+export async function readEmergencySeries(db:EmergencyDatabase,now:Date,env:NodeJS.ProcessEnv=process.env,days=35){
+ const roster=await emergencyRoster(db),to=calendarDay(dubaiDay(now),-1),from=calendarDay(to,1-days),sourceErrors:EmergencySnapshot['sourceErrors']={};
  const series:OrderSeries[]=[];
  await Promise.all((['talabat','keeta','noon','deliveroo'] as const).map(async platform=>{
   const entries=roster.filter(r=>emergencySourceTypes[r.source_type]===platform);if(!entries.length)return;
