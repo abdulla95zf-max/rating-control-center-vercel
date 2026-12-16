@@ -87,7 +87,7 @@ test('existing config route retains dashboard auth while machine route fails clo
  assert.equal((await request(route,{url:'/api/config?integration=core-ratings',headers:{}})).status,503);assert.equal(logins,0);
  assert.equal((await request(route,{url:'/api/config',headers:{}})).status,401);assert.equal(logins,1);
  const cfg=JSON.parse(fs.readFileSync('vercel.json','utf8'));
- assert.deepEqual(cfg.rewrites,[{source:'/api/integrations/core/ratings',destination:'/api/config?integration=core-ratings'},{source:'/api/integrations/core/catalog',destination:'/api/config?integration=core-catalog'}]);
+ assert.deepEqual(cfg.rewrites,[{source:'/api/cron/daily-orders',destination:'/api/config?dailyOrders=1'},{source:'/api/integrations/core/ratings',destination:'/api/config?integration=core-ratings'},{source:'/api/integrations/core/catalog',destination:'/api/config?integration=core-catalog'}]);
 });
 
 test('catalog includes active registered branches without any rating source, groups sources by fixed branch ID',()=>{

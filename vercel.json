@@ -1,9 +1,10 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
+  "crons": [{"path":"/api/cron/daily-orders","schedule":"0 6 * * *"}],
   "framework": null,
   "buildCommand": "npm run build",
   "outputDirectory": "public",
-  "rewrites": [{"source":"/api/integrations/core/ratings","destination":"/api/config?integration=core-ratings"},{"source":"/api/integrations/core/catalog","destination":"/api/config?integration=core-catalog"}],
+  "rewrites": [{"source":"/api/cron/daily-orders","destination":"/api/config?dailyOrders=1"},{"source":"/api/integrations/core/ratings","destination":"/api/config?integration=core-ratings"},{"source":"/api/integrations/core/catalog","destination":"/api/config?integration=core-catalog"}],
   "functions": {"api/**/*.ts": {"maxDuration": 30}},
   "headers": [{
     "source": "/(.*)",

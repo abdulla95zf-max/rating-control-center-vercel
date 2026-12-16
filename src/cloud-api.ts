@@ -3,7 +3,8 @@ import {hasFeature} from './feature-access.ts';
 import {createCoreRatingsHandler} from './core-ratings-api.ts';
 import {createCoreWebhookSetupHandler} from './core-webhook-api.ts';
 import {createCoreDeliveryHandler} from './services/core-rating-delivery.ts';
-import {createWatchdogHandler} from './services/collector-watchdog.ts';
+import {dailyOrders,sendDaily} from './services/daily-orders.ts';
+import {createWatchdogHandler,watchdogAuthorized} from './services/collector-watchdog.ts';
 import {createTalabatSchedulerHandler} from './services/talabat-scheduler.ts';
 import {readTalabatReviews} from './services/talabat-reviews.ts';
 import {readDeliverooOperations,scopeDeliverooOperations} from './services/deliveroo-operations.ts';
@@ -45,6 +46,13 @@ export function createCloudHandler(route: 'config' | 'health' | 'ratings' | 'per
     if(route==='config'&&requestUrl.searchParams.has('core-dispatch'))return createCoreDeliveryHandler(env,fetcher)(request,response);
     if(webhookSetup&&requestUrl.searchParams.get('integration')==='core-webhook')return webhookSetup(request,response);
     if(coreRatings&&requestUrl.searchParams.has('integration'))return coreRatings(request,response);
+    if(route==='config'&&requestUrl.searchParams.get('dailyOrders')==='1'){
+      if(request.method!=='GET'||!watchdogAuthorized(request.headers.authorization,env.CRON_SECRET))return send(403,{error:'Forbidden'});
+      try{return send(200,await sendDaily(env,fetcher));}catch(e:any){
+        // Fixed codes only: a transport error message could contain the Telegram URL.
+        console.error('DAILY_DELIVERY_FAILED',['CONFIG','ROSTER_UNAVAILABLE','SOURCES_UNAVAILABLE','DELIVERY'].includes(e?.message)?e.message:'UNEXPECTED');
+        return send(503,{error:'DAILY_DELIVERY_FAILED'});}
+    }
     if(route==='config'&&requestUrl.searchParams.has('scheduler'))return createTalabatSchedulerHandler(env,fetcher)(request,response);
     if(route==='config'&&requestUrl.searchParams.get('watchdog')==='1')return createWatchdogHandler(env,fetcher)(request,response);
     if(route==='performance'&&request.method==='POST'&&requestUrl.searchParams.get('dataset')==='keeta'){
@@ -74,6 +82,11 @@ export function createCloudHandler(route: 'config' | 'health' | 'ratings' | 'per
       if(!hasFeature(user,platform+'.ratings'))return send(403,{error:'Section access denied'});
     }
     const dataset=requestUrl.searchParams.get('dataset')||'';
+    if(route==='performance'&&dataset==='daily-orders'){
+      if(user.role!=='admin'||!['talabat.performance','keeta.performance','noon.performance','deliveroo.operations'].every(key=>hasFeature(user,key)))return send(403,{error:'Forbidden'});
+      if([...requestUrl.searchParams.keys()].some(k=>k!=='dataset')||requestUrl.searchParams.getAll('dataset').length!==1)return send(400,{error:'Invalid request'});
+      try{return send(200,await dailyOrders(env));}catch{return send(503,{error:'DAILY_ORDERS_FAILED'});}
+    }
     if(route==='performance'&&dataset==='data-audit'){
       if(!hasFeature(user,'overview.confidence'))return send(403,{error:'Section access denied'});
       if([...requestUrl.searchParams.keys()].some(k=>k!=='dataset')||requestUrl.searchParams.getAll('dataset').length!==1)return send(400,{error:'Invalid request'});

@@ -56,7 +56,7 @@ test('Cloud handlers do not read local environment file or database path',async(
 test('Vercel routes and public output are explicit, runtime is bounded and secrets excluded',()=>{
   const cfg=JSON.parse(fs.readFileSync('vercel.json','utf8'));
   assert.equal(cfg.framework,null);assert.equal(cfg.outputDirectory,'public');assert.equal(cfg.functions['api/**/*.ts'].maxDuration,30);
-  assert.equal(cfg.crons,undefined);assert.equal(cfg.env,undefined);
+  assert.deepEqual(cfg.crons,[{path:'/api/cron/daily-orders',schedule:'0 6 * * *'}]);assert.equal(cfg.env,undefined);
   for(const file of ['api/config.ts','api/dashboard/ratings/latest.ts','api/dashboard/performance/action-history.ts'])assert.match(fs.readFileSync(file,'utf8'),/export default createCloudHandler/);
   assert.ok(fs.readdirSync('api',{recursive:true}).filter(file=>String(file).endsWith('.ts')).length<=12);
   for(const file of ['public/branches.html','public/branches.js','public/branches.css'])assert.equal(fs.existsSync(file),true,file);
