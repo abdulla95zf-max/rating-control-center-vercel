@@ -1,6 +1,6 @@
 import '../../public/branch-labels.js';
 import {authDatabase} from '../auth.ts';
-import {emergencySourceTypes,readEmergencySeries,type EmergencyDatabase} from './order-emergency-reader.ts';
+import {validatedDailySeries,emergencySourceTypes,readEmergencySeries,type EmergencyDatabase} from './order-emergency-reader.ts';
 import {calendarDay,dubaiDay,type OrderSeries} from './order-emergency-policy.ts';
 import {dailyPdf} from './daily-pdf.ts';
 
@@ -9,18 +9,11 @@ const names={talabat:'Talabat',keeta:'Keeta',noon:'Noon',deliveroo:'Deliveroo'};
 const labels=(globalThis as unknown as {BranchLabels:{brand(v:string):string;branch(v:string,brand:string):string}}).BranchLabels;
 export const yesterday=(now=Date.now())=>calendarDay(dubaiDay(new Date(now)),-1);
 type Entry={id:string,brand:string,branch:string,source_type:string|null,source_id:string|null};
-export function assemble(date:string,roster:Entry[],series:Pick<OrderSeries,'key'|'points'>[],failed:string[]=[]){
+export function assemble(date:string,roster:Entry[],series:(Pick<OrderSeries,'key'|'points'>&Partial<Pick<OrderSeries,'lineage'|'error'>>)[],failed:string[]=[]){
  const values=new Map<string,number|null>();
- // Keeta and Noon save all-zero placeholders until the portal has processed a day.
- // A saved snapshot in which no store shows any order or sale is therefore not evidence of zero.
- const active=new Set<string>(),snapshot=(key:string,revision:string)=>key.slice(0,key.indexOf(':'))+':'+revision;
- for(const s of series)for(const p of s.points)if(p.date===date&&(p.orders!==0||(p.sales??0)!==0))active.add(snapshot(s.key,p.revision));
- // Noon refreshes a finished day at about 09:00 Dubai the next morning; earlier saves hold 0 or a fraction.
- const noonReady=Date.parse(calendarDay(date,1)+'T09:30:00+04:00');
- for(const s of series){
+ for(const s of validatedDailySeries(series)){
   const found=s.points.filter(p=>p.date===date),p=found.length===1?found[0]!:null;
-  const usable=p?.complete&&!(s.key.startsWith('noon:')&&!(Date.parse(p.observedAt)>=noonReady))&&
-   !(/^(noon|keeta):/.test(s.key)&&!active.has(snapshot(s.key,p.revision)));
+  const usable=p?.complete;
   values.set(s.key,usable&&typeof p.orders==='number'&&Number.isSafeInteger(p.orders)&&p.orders>=0?p.orders:null);
  }
  const branches=new Map<string,{brand:string,branch:string,sources:Map<number,string[]>}>();

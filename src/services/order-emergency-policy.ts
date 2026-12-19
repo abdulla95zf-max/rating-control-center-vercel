@@ -1,9 +1,10 @@
 import {diagnoseOrderEmergency,type EmergencyContext,type EmergencyDiagnosis} from './order-emergency-diagnostics.ts';
+export const emergencyHistoryDays=35;
 export const emergencyPolicy={version:1,baselineDays:7,minAverage:4.5,minDropPercent:80,timezone:'Asia/Dubai',maxReportLagDays:1} as const;
 export type EmergencyPlatform='talabat'|'keeta'|'noon'|'deliveroo';
 export type EmergencyBranch={key:string;platform:EmergencyPlatform;sourceId:string;branchId:string;brand:string;name:string};
-export type DailyOrders={date:string;orders:number|null;sales?:number|null;complete:boolean;observedAt:string;revision:string;context?:EmergencyContext};
-export type OrderSeries=EmergencyBranch&{lineage:string;asOf:string|null;points:DailyOrders[];error?:string};
+export type DailyOrders={date:string;orders:number|null;sales?:number|null;complete:boolean;zeroUnconfirmed?:boolean;observedAt:string;revision:string;context?:EmergencyContext};
+export type OrderSeries=EmergencyBranch&{lineage:string;loadedFrom?:string;asOf:string|null;points:DailyOrders[];error?:string};
 export type OrderIncident={branchId:string;lineage:string;startDate:string;lastConfirmed:string;baselineFrom:string;baselineTo:string;baselineTotal:number;consecutiveDays:number;zeroDays:number};
 export type OrderAssessment=EmergencyBranch&{state:'EMERGENCY'|'NORMAL'|'LOW_VOLUME'|'INSUFFICIENT'|'UNKNOWN';reason:string|null;asOf:string|null;expectedDate:string;currentOrders:number|null;baselineAverage:number|null;baselineTotal:number|null;baselineFrom:string|null;baselineTo:string|null;dropPercent:number|null;startDate:string|null;lastConfirmed:string|null;consecutiveDays:number;zeroDays:number;lagDays:number|null};
 export type DailyAudit={accountKey:string|null;latestComplete:string|null;from:string;to:string;missing:string[];weeks:{from:string;to:string;orderDays:number;salesDays:number;orders:number|null;sales:number|null}[]};
@@ -38,9 +39,18 @@ export function assessOrderSeries(series:OrderSeries,now:Date,previous?:OrderInc
  const days=new Map<string,DailyOrders[]>();
  for(const point of series.points){if(!validDay(point.date)||point.date>asOf)continue;const rows=days.get(point.date)||[];rows.push(point);days.set(point.date,rows);}
  const read=(date:string)=>{const matches=days.get(date)||[];return matches.length===1&&pointValid(matches[0]!,date,now)?matches[0]!:null;};
- const latest=read(asOf);if(!latest)return unknown('DAY_MISSING_OR_INVALID');
+ const latest=read(asOf);if(!latest){
+  const current=days.get(asOf);
+  return unknown(current?.length===1&&current[0]?.zeroUnconfirmed?'ALL_ZERO_UNCONFIRMED':'DAY_MISSING_OR_INVALID');
+ }
  if(now.getTime()-Date.parse(latest.observedAt)>48*3600000)return unknown('COLLECTION_STALE');
- if(open){const dates=Array.from({length:7},(_,i)=>calendarDay(open!.baselineFrom,i)),old=dates.map(read);if(old.every(Boolean)&&old.reduce((n,p)=>n+p!.orders!,0)!==open.baselineTotal)return unknown('BASELINE_REVISED');}
+ if(open){
+  const dates=Array.from({length:7},(_,i)=>calendarDay(open!.baselineFrom,i)),old=dates.map(read);
+  // An aged-out day cannot be rechecked. Keep the original frozen total.
+  const from=series.loadedFrom??calendarDay(expectedDate,1-emergencyHistoryDays);
+  if((series.platform==='keeta'||series.platform==='noon')&&dates.some((date,i)=>date>=from&&!old[i]))return unknown('BASELINE_UNVERIFIED');
+  if(old.every(Boolean)&&old.reduce((n,p)=>n+p!.orders!,0)!==open.baselineTotal)return unknown('BASELINE_REVISED');
+ }
  const dates=[...days.keys()].sort();let first=dates[0]??asOf;if(open)first=open.lastConfirmed;
  let final=base;
  for(let date=first;date<=asOf;date=calendarDay(date,1)){
