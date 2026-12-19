@@ -2,10 +2,38 @@ import {authDatabase,canAccess,type AuthUser} from '../auth.ts';
 import {hasFeature,performanceFeature} from '../feature-access.ts';
 import {revisionProjection} from './report-revision-projection.ts';
 import {growthNumber,talabatZeroOrderDay} from './growth.ts';
-import {calendarDay,dubaiDay,evaluateEmergencySnapshot,validEmergencySnapshot,type EmergencyPlatform,type EmergencySnapshot,type OrderSeries} from './order-emergency-policy.ts';
+import {emergencyHistoryDays,calendarDay,dubaiDay,evaluateEmergencySnapshot,validEmergencySnapshot,type EmergencyPlatform,type EmergencySnapshot,type OrderSeries} from './order-emergency-policy.ts';
 import {publicEmergencyDiagnosis,type EmergencyContext} from './order-emergency-diagnostics.ts';
 
 export type EmergencyDatabase={query(q:any):Promise<{rows:any[]}>};
+type Evidence=Pick<OrderSeries,'key'|'points'>&Partial<Pick<OrderSeries,'lineage'|'error'>>;
+export function validatedDailySeries<T extends Evidence>(series:T[]):T[]{
+ const active=new Set<string>();
+ const group=(s:Evidence,p:Evidence['points'][number])=>JSON.stringify([s.key.split(':')[0],s.lineage,p.date,p.revision]);
+ const checked=series.map(s=>{
+  const platform=s.key.split(':')[0];
+  if(platform!=='noon'&&platform!=='keeta')return s;
+  const counts=new Map<string,number>();
+  for(const p of s.points)counts.set(p.date,(counts.get(p.date)??0)+1);
+  const points=s.points.map(p=>{
+   const day=Date.parse(p.date+'T00:00:00+04:00');
+   const ready=day+86400000+(platform==='noon'?570:0)*60000;
+   const valid=!s.error&&p.complete&&counts.get(p.date)===1&&!!p.revision&&Date.parse(p.observedAt)>=ready&&
+    Number.isSafeInteger(p.orders)&&p.orders!==null&&p.orders>=0&&!(p.orders===0&&(p.sales??0)>0);
+   if(valid&&p.orders!==0)active.add(group(s,p));
+   return valid?p:{...p,complete:false};
+  });
+  return {...s,points};
+ });
+ return checked.map(s=>{
+  if(!/^(noon|keeta):/.test(s.key))return s;
+  return {...s,points:s.points.map(p=>{
+   if(!p.complete||p.orders!==0)return p;
+   const scoped=!s.key.startsWith('keeta:')||!!s.lineage;
+   return scoped&&active.has(group(s,p))?p:{...p,complete:false,zeroUnconfirmed:true};
+  })};
+ });
+}
 export const emergencySourceTypes={'performance:talabat':'talabat','performance:keeta':'keeta','rating:noon':'noon','rating:deliveroo':'deliveroo'} as const;
 type Roster={source_type:keyof typeof emergencySourceTypes;source_id:string;id:string;canonical_key:string;brand:string;display_name:string};
 export function emergencyContext(platform:EmergencyPlatform,raw:any):EmergencyContext{
@@ -51,7 +79,7 @@ noon:queries.noon.replace('NULL AS context',`jsonb_build_object('visits',x->'das
 deliveroo:queries.deliveroo.replace('NULL AS context',`jsonb_build_object('rejected',(SELECT jsonb_agg(p2->'value') FROM jsonb_array_elements(x->'metrics') m2 CROSS JOIN LATERAL jsonb_array_elements(CASE WHEN jsonb_typeof(m2->'series')='array' THEN m2->'series' ELSE '[]'::jsonb END) p2 WHERE m2->>'name'='total_rejected_orders' AND p2->'time'=p->'time')) AS context`).replace("WHERE m->>'name'='total_orders'","WHERE m->>'name'='total_orders' AND 'DELIVEROO;'||(x->>'orgId')||';'||(x->>'storeId')=ANY($3::text[])")
 };
 /** Read saved daily evidence only. No collection, registration, portal calls or inferred missing days. */
-export async function readEmergencySeries(db:EmergencyDatabase,now:Date,env:NodeJS.ProcessEnv=process.env,days=35){
+export async function readEmergencySeries(db:EmergencyDatabase,now:Date,env:NodeJS.ProcessEnv=process.env,days=emergencyHistoryDays){
  const roster=await emergencyRoster(db),to=calendarDay(dubaiDay(now),-1),from=calendarDay(to,1-days),sourceErrors:EmergencySnapshot['sourceErrors']={};
  const series:OrderSeries[]=[];
  await Promise.all((['talabat','keeta','noon','deliveroo'] as const).map(async platform=>{
@@ -65,14 +93,14 @@ export async function readEmergencySeries(db:EmergencyDatabase,now:Date,env:Node
    const lineage=lineages.length===1?String(lineages[0]):'',asOf=history.length?history.map(x=>x.anchor).sort().at(-1):null;
    // Multiple account/source identities may not be combined, even when display names match.
    const failure=error||(lineages.length>1?'SOURCE_AMBIGUOUS':undefined);
-   series.push({key:platform+':'+r.source_id,platform,sourceId:r.source_id,branchId:r.id,brand:r.brand,name:r.display_name,lineage,asOf,points:history.map(x=>{
+   series.push({key:platform+':'+r.source_id,platform,sourceId:r.source_id,branchId:r.id,brand:r.brand,name:r.display_name,lineage,loadedFrom:from,asOf,points:history.map(x=>{
     const zero=platform==='talabat'&&talabatZeroOrderDay({...x,store_id:x.source_id,report_date:x.date});
     const orders=zero?0:growthNumber(x.orders),sales=zero?0:growthNumber(x.sales);
     return {date:x.date,orders,sales,complete:x.complete===true&&!(orders===0&&sales!==null&&sales>0),observedAt:x.observed_at instanceof Date?x.observed_at.toISOString():String(x.observed_at),revision:String(x.revision),context:emergencyContext(platform,x.context)};
    }),...(failure?{error:failure}:{})});
   }
  }));
- return {series,sourceErrors};
+ return {series:validatedDailySeries(series),sourceErrors};
 }
 export async function scanOrderEmergencies(previous:EmergencySnapshot|undefined,now:Date,db:EmergencyDatabase=authDatabase(),env:NodeJS.ProcessEnv=process.env){
  const input=await readEmergencySeries(db,now,env),snapshot=evaluateEmergencySnapshot(input.series,now,previous,input.sourceErrors);

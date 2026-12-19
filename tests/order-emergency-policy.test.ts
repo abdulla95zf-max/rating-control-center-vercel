@@ -35,3 +35,34 @@ test('snapshot rejects duplicate source identities and never aggregates platform
  const s=series([5,5,5,5,5,5,5,0]);assert.throws(()=>evaluateEmergencySnapshot([s,s],now));
  const other={...s,key:'noon:1',platform:'noon' as const};const snapshot=evaluateEmergencySnapshot([s,other],now);assert.equal(snapshot.rows.length,2);
 });
+
+test('unverified Keeta frozen baseline cannot trigger recovery',()=>{
+ const s=series([6,6,6,6,6,6,6,0]);
+ s.platform='keeta';s.key='keeta:1';
+ const prior=assessOrderSeries(s,now).incident;
+ assert.ok(prior);
+ s.points[0]!.complete=false;
+ s.points[7]!.orders=6;
+ const result=assessOrderSeries(s,now,prior);
+ assert.equal(result.row.reason,'BASELINE_UNVERIFIED');
+ assert.deepEqual(result.incident,prior);
+});
+
+for(const platform of ['noon','keeta'] as const)test(platform+' retains in-window guards and permits recovery after 40 days',()=>{
+ const s=series([6,6,6,6,6,6,6,0]);
+ s.platform=platform;s.key=platform+':1';
+ const prior=assessOrderSeries(s,now).incident!;
+ assert.ok(prior);
+ s.points.shift();
+ assert.equal(assessOrderSeries(s,now,prior).row.reason,'BASELINE_UNVERIFIED');
+ s.loadedFrom='2026-11-12';
+ s.points.shift();
+ assert.equal(assessOrderSeries(s,now,prior).row.reason,'BASELINE_UNVERIFIED');
+ const later=new Date('2026-12-29T10:00:00Z');
+ const aged=series([...Array(34).fill(1),6],'2026-11-24');
+ aged.platform=platform;aged.key=s.key;
+ for(const point of aged.points)point.observedAt=later.toISOString();
+ const result=assessOrderSeries(aged,later,{...prior,lastConfirmed:'2026-12-27',consecutiveDays:40});
+ assert.equal(result.row.state,'NORMAL');assert.equal(result.row.reason,'EXITED_EMERGENCY_THRESHOLD');
+ assert.equal(result.incident,undefined);
+});

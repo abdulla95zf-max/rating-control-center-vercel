@@ -23,7 +23,7 @@ test('confirmed zero shows 0; incomplete, other-day and ambiguous evidence stay 
 });
 test('all-zero Keeta and Noon snapshots are placeholders; a zero beside real activity is confirmed',()=>{
  const two=[row('a','Twar','performance:keeta','2'),row('b','Wasl','performance:keeta','3')];
- const counts=(a:number,b:number)=>assemble(date,two,[{key:'keeta:2',points:[point(a)]},{key:'keeta:3',points:[point(b)]}]).rows.map(r=>r.counts[1]);
+ const counts=(a:number,b:number)=>assemble(date,two,[{key:'keeta:2',lineage:'A',points:[point(a)]},{key:'keeta:3',lineage:'A',points:[point(b)]}]).rows.map(r=>r.counts[1]);
  assert.deepEqual(counts(0,0),[null,null]);
  assert.deepEqual(counts(0,4),[0,4]);
 });
@@ -95,4 +95,20 @@ test('daily orders dataset is admin only with all four performance grants',async
   await handler({method:'GET',url:'/api/dashboard/performance/latest?dataset=daily-orders',headers:{}} as any,response);
   assert.equal(status,403);
  }
+});
+
+import {validatedDailySeries} from '../src/services/order-emergency-reader.ts';
+test('Keeta zeros require valid activity from the same account and revision',()=>{
+ const a={key:'keeta:1',lineage:'A',points:[point(0)]};
+ const valid=(p:ReturnType<typeof point>,lineage='A')=>validatedDailySeries([a,{key:'keeta:2',lineage,points:[p]}])[0]?.points[0]?.complete;
+ assert.equal(valid(point(null)),false);
+ assert.equal(valid(point(2,false)),false);
+ assert.equal(valid(point(2),'B'),false);
+ assert.equal(valid({...point(2),revision:'other'}),false);
+ assert.equal(valid(point(2)),true);
+});
+test('Noon rejects partial positive before Dubai cutoff',()=>{
+ const check=(time:string)=>validatedDailySeries([{key:'noon:1',points:[point(2,true,date,'2026-12-16T'+time+'+04:00')]}])[0]?.points[0]?.complete;
+ assert.equal(check('09:29:59'),false);
+ assert.equal(check('09:30:00'),true);
 });
