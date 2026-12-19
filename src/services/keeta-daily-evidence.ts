@@ -17,16 +17,17 @@ function orderCount(shop:KeetaDayShop):number|null{
  return orders!==null&&Number.isSafeInteger(orders)&&!(orders===0&&income!==null&&income>0)?orders:null;
 }
 /**
- * True only for the exact date, the exact account shop set, a numeric count for every shop, at least one
- * positive shop in the same revision, and an observation after the next day's Dubai readiness hour.
+ * True only for the exact period, the exact account shop set, a numeric count for every shop, at least one
+ * positive shop in the same revision, and an observation after the readiness hour of the day after the period.
  */
-export function settledKeetaDay(facts:KeetaDayFacts|undefined,date:string,shopIds:readonly string[]):boolean{
- if(!facts||facts.periodFrom!==date||facts.periodTo!==date||!facts.business||!facts.service||!shopIds.length||facts.shops.length!==shopIds.length)return false;
+export function settledKeetaPeriod(facts:KeetaDayFacts|undefined,from:string,to:string,shopIds:readonly string[]):boolean{
+ if(!facts||facts.periodFrom!==from||facts.periodTo!==to||!facts.business||!facts.service||!shopIds.length||facts.shops.length!==shopIds.length)return false;
  const ids=new Set(facts.shops.map(s=>String(s.id)));
  if(ids.size!==shopIds.length||!shopIds.every(id=>ids.has(id)))return false;
  const counts=facts.shops.map(orderCount);
  if(!counts.every(n=>n!==null)||!counts.some(n=>n!>0))return false;
- const next=new Date(Date.parse(date+'T00:00:00Z')+86_400_000).toISOString().slice(0,10);
+ const next=new Date(Date.parse(to+'T00:00:00Z')+86_400_000).toISOString().slice(0,10);
  const observed=Date.parse(facts.observedAt);
  return Number.isFinite(observed)&&observed>=Date.parse(`${next}T${String(KEETA_READY_HOUR_DUBAI).padStart(2,'0')}:00:00+04:00`);
 }
+export const settledKeetaDay=(facts:KeetaDayFacts|undefined,date:string,shopIds:readonly string[])=>settledKeetaPeriod(facts,date,date,shopIds);
