@@ -93,7 +93,8 @@ test('UNKNOWN and REJECTED recovery claims are never resent',async()=>{
  for(const state of ['UNKNOWN','REJECTED'] as const){
   const db=settled(),g=github({dispatch:async slot=>{g.sent.push(slot);return {state,runId:null};}});
   assert.equal((await runTalabatScheduler(db.store,g.remote,t('05:51:00'),start)).code,'REVIEW_REQUIRED');
-  for(const time of ['05:52:00','05:55:00','05:57:00'])assert.equal((await runTalabatScheduler(db.store,g.remote,t(time),start)).code,'REVIEW_REQUIRED');
+  // Fixed clock: 05:57:00.000 is the inclusive window end, so real elapsed time must not move the tick past it.
+  for(const time of ['05:52:00','05:55:00','05:57:00'])assert.equal((await runTalabatScheduler(db.store,g.remote,t(time),start,undefined,()=>t(time))).code,'REVIEW_REQUIRED');
   assert.equal(g.sent.length,1);
  }
 });
