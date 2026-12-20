@@ -2,7 +2,7 @@ import {timingSafeEqual} from 'node:crypto';
 import {authDatabase} from '../auth.ts';
 import {fetchLatestRatings, type CloudPlatformResult} from './latest-ratings-proxy.ts';
 import type {IncomingMessage, ServerResponse} from 'node:http';
-import {scanOrderEmergencies} from './order-emergency-reader.ts';
+import {emergencyReadBudget,scanOrderEmergencies} from './order-emergency-reader.ts';
 import {validEmergencySnapshot,type EmergencySnapshot} from './order-emergency-policy.ts';
 import {queueEmergencyEvents,drainEmergencyEvents} from './order-emergency-notifications.ts';
 
@@ -90,7 +90,10 @@ export async function runWatchdog(store:WatchdogStore,read:()=>Promise<Observati
       if(next.emergencyPending)try{const delivery=await emergency.drain(notify);next.emergencyPending=delivery.pending;next.emergencyDeliveryUncertain=delivery.uncertain??next.emergencyDeliveryUncertain??false;}catch{next.emergencyDeliveryUncertain=true;}
     }
     await save(next);
-    return {code:'CHECKED',alertsSent:plan.messages.length>0&&!healthNotifyFailed,checkedAt:next.checkedAt,platforms:next.platforms,...(emergency?{emergencyCheckedAt:next.orderEmergencies?.checkedAt??null,emergencyError:next.emergencyError,healthNotifyFailed}: {})};
+    return {code:'CHECKED',alertsSent:plan.messages.length>0&&!healthNotifyFailed,checkedAt:next.checkedAt,platforms:next.platforms,...(emergency?{emergencyCheckedAt:next.orderEmergencies?.checkedAt??null,emergencyError:next.emergencyError,healthNotifyFailed,
+      // A scan can succeed overall while one platform's evidence could not be read.
+      emergencyDegraded:Object.entries(next.orderEmergencies?.sourceErrors??{}).filter(([,code])=>code==='DAILY_EVIDENCE_READ_FAILED').map(([platform])=>platform),
+      emergencyReads:next.orderEmergencies?.reads??{}}: {})};
   });
 }
 export function watchdogAuthorized(header:unknown,secret:unknown){
@@ -113,6 +116,7 @@ export function createWatchdogHandler(env:NodeJS.ProcessEnv=process.env,fetcher:
     if(!watchdogAuthorized(request.headers.authorization,env.COLLECTOR_WATCHDOG_SECRET))return send(401,{error:'UNAUTHORIZED'});
     if(env.COLLECTOR_WATCHDOG_ENABLED!=='1')return send(503,{error:'WATCHDOG_DISABLED'});
     if(!/^\d+:[A-Za-z0-9_-]+$/.test(env.TELEGRAM_BOT_TOKEN||'')||!(/^-?\d+$/.test(env.TELEGRAM_CHAT_ID||'')))return send(503,{error:'WATCHDOG_TELEGRAM_NOT_CONFIGURED'});
+    const deadline=Date.now()+emergencyReadBudget.invocationMs;
     try{
       // Bound upstream latency below the 30-second function limit, keeping the proxy's validation intact.
       const bounded:typeof fetch=(input,init)=>fetcher(input,{...init,signal:init?.signal?
@@ -121,7 +125,7 @@ export function createWatchdogHandler(env:NodeJS.ProcessEnv=process.env,fetcher:
         const result=await fetchLatestRatings({host:'',port:0,talabatDatabasePath:'',publicDirectory:'',autoRefreshSeconds:60,
           ratingsApiUrl:env.RATINGS_API_URL||'',ratingsApiToken:env.RATINGS_API_TOKEN||''},bounded);
         return result.platforms;
-      },text=>telegram(text,env,fetcher),Date.now,env.ORDER_EMERGENCY_ALERTS_ENABLED==='1'?{scan:(old,now)=>scanOrderEmergencies(old,now,authDatabase(),env),queue:queueEmergencyEvents,drain:drainEmergencyEvents}:undefined);
+      },text=>telegram(text,env,fetcher),Date.now,env.ORDER_EMERGENCY_ALERTS_ENABLED==='1'?{scan:(old,now)=>scanOrderEmergencies(old,now,authDatabase(),env,{deadline}),queue:queueEmergencyEvents,drain:drainEmergencyEvents}:undefined);
       return send(result?200:202,result??{code:'BUSY',alertsSent:false});
     }catch{return send(503,{error:'WATCHDOG_CHECK_FAILED'});}
   };

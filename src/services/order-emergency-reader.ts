@@ -4,8 +4,19 @@ import {revisionProjection} from './report-revision-projection.ts';
 import {growthNumber,talabatZeroOrderDay} from './growth.ts';
 import {emergencyHistoryDays,calendarDay,dubaiDay,evaluateEmergencySnapshot,validEmergencySnapshot,type EmergencyPlatform,type EmergencySnapshot,type OrderSeries} from './order-emergency-policy.ts';
 import {publicEmergencyDiagnosis,type EmergencyContext} from './order-emergency-diagnostics.ts';
+import {CLIENT_BACKSTOP_MS,classifyReadError,guardedRead,type ClassifiedFailure,type GuardedDatabase,type PlatformRead} from './emergency-read.ts';
 
-export type EmergencyDatabase={query(q:any):Promise<{rows:any[]}>};
+export type EmergencyDatabase=GuardedDatabase;
+const platforms=['talabat','keeta','noon','deliveroo'] as const;
+/**
+ * Execution budget of one watchdog invocation (vercel.json maxDuration is 30 s). After the history read, `reserveMs`
+ * keeps room for transaction cleanup (1 s), diagnosis (3 s), one Telegram digest (5 s) and database writes (2 s).
+ */
+export const emergencyReadBudget={invocationMs:28_000,reserveMs:11_000,talabatTimeoutMs:8_000,legacyTimeoutMs:5_000,minStatementMs:4_000} as const;
+/** The watchdog lock holds one of the pool's three connections (database-config.ts), leaving two for these reads. */
+const monitorReadSlots=2;
+/** Opts the hourly monitor into diagnostics; other readers keep the plain 5 s behaviour. */
+export type EmergencyReadMonitor={previous?:EmergencySnapshot|undefined;deadline?:number|undefined;clock?:(()=>number)|undefined};
 type Evidence=Pick<OrderSeries,'key'|'points'>&Partial<Pick<OrderSeries,'lineage'|'error'>>;
 export function validatedDailySeries<T extends Evidence>(series:T[]):T[]{
  const active=new Set<string>();
@@ -79,15 +90,49 @@ noon:queries.noon.replace('NULL AS context',`jsonb_build_object('visits',x->'das
 deliveroo:queries.deliveroo.replace('NULL AS context',`jsonb_build_object('rejected',(SELECT jsonb_agg(p2->'value') FROM jsonb_array_elements(x->'metrics') m2 CROSS JOIN LATERAL jsonb_array_elements(CASE WHEN jsonb_typeof(m2->'series')='array' THEN m2->'series' ELSE '[]'::jsonb END) p2 WHERE m2->>'name'='total_rejected_orders' AND p2->'time'=p->'time')) AS context`).replace("WHERE m->>'name'='total_orders'","WHERE m->>'name'='total_orders' AND 'DELIVEROO;'||(x->>'orgId')||';'||(x->>'storeId')=ANY($3::text[])")
 };
 /** Read saved daily evidence only. No collection, registration, portal calls or inferred missing days. */
-export async function readEmergencySeries(db:EmergencyDatabase,now:Date,env:NodeJS.ProcessEnv=process.env,days=emergencyHistoryDays){
+export async function readEmergencySeries(db:EmergencyDatabase,now:Date,env:NodeJS.ProcessEnv=process.env,days=emergencyHistoryDays,monitor?:EmergencyReadMonitor){
  const roster=await emergencyRoster(db),to=calendarDay(dubaiDay(now),-1),from=calendarDay(to,1-days),sourceErrors:EmergencySnapshot['sourceErrors']={};
- const series:OrderSeries[]=[];
- await Promise.all((['talabat','keeta','noon','deliveroo'] as const).map(async platform=>{
-  const entries=roster.filter(r=>emergencySourceTypes[r.source_type]===platform);if(!entries.length)return;
-  let rows:any[]=[];let error:string|undefined;
-  if((platform==='noon'&&env.NOON_RATINGS_ENABLED!=='true')||(platform==='deliveroo'&&env.DELIVEROO_RATINGS_ENABLED!=='true'))error='SOURCE_DISABLED';
-  else try{rows=(await db.query({text:queries[platform],values:[to,from],query_timeout:5000})).rows;if(rows.length>18000)throw Error('TOO_LARGE');}catch{error='DAILY_EVIDENCE_READ_FAILED';}
-  if(error)sourceErrors[platform]=error;
+ const series:OrderSeries[]=[],reads:Partial<Record<EmergencyPlatform,PlatformRead>>={},failures:Partial<Record<EmergencyPlatform,ClassifiedFailure>>={},found:Partial<Record<EmergencyPlatform,any[]>>={};
+ const clock=monitor?.clock??Date.now,budget=emergencyReadBudget;
+ const statement={maxMs:budget.talabatTimeoutMs,minMs:budget.minStatementMs,availableMs:()=>monitor?.deadline===undefined?Infinity:monitor.deadline-clock()-budget.reserveMs-CLIENT_BACKSTOP_MS};
+ const attempt=async(platform:EmergencyPlatform)=>{
+  const began=clock(),query={text:queries[platform],values:[to,from]};
+  let sent=false,failed:ClassifiedFailure|undefined;
+  try{
+   let rows:any[];
+   if(monitor&&platform==='talabat')rows=(await guardedRead(db,query,statement,()=>{sent=true;})).rows;
+   else{sent=true;rows=(await db.query({...query,query_timeout:budget.legacyTimeoutMs})).rows;}
+   found[platform]=rows;
+   if(rows.length>18000)failed={failure:'RESULT_TOO_LARGE',retrySafe:false,mayStillRun:false};
+  }catch(error){failed=classifyReadError(error,'query');}
+  if(failed){failures[platform]=failed;sourceErrors[platform]='DAILY_EVIDENCE_READ_FAILED';}
+  else{delete failures[platform];delete sourceErrors[platform];}
+  if(!monitor)return;
+  const earlier=reads[platform],previous=monitor.previous;
+  const cause=failed?{failure:failed.failure,...(failed.sqlState?{sqlState:failed.sqlState}:{})}:{};
+  const known=earlier?.lastSuccessAt??previous?.reads?.[platform]?.lastSuccessAt??(previous&&!previous.sourceErrors[platform]&&!previous.reads?.[platform]?previous.checkedAt:null);
+  reads[platform]={...(earlier??cause),attemptedAt:now.toISOString(),lastSuccessAt:failed?known:now.toISOString(),
+   attempts:(earlier?.attempts??0)+(sent?1:0),durationMs:(earlier?.durationMs??0)+Math.max(0,clock()-began),
+   ...(earlier?{retry:{outcome:!failed?'RECOVERED':sent?'FAILED':'NOT_STARTED',...cause}}:{})};
+ };
+ const wanted=platforms.filter(platform=>{
+  if(!roster.some(r=>emergencySourceTypes[r.source_type]===platform))return false;
+  if((platform==='noon'&&env.NOON_RATINGS_ENABLED!=='true')||(platform==='deliveroo'&&env.DELIVEROO_RATINGS_ENABLED!=='true')){sourceErrors[platform]='SOURCE_DISABLED';return false;}
+  return true;
+ });
+ if(!monitor)await Promise.all(wanted.map(attempt));
+ else{
+  // Queue here rather than in the pool: waiting there counts against its 8 s connection timeout, so a slow
+  // Talabat read plus other slow reads would fail a platform that never got to run. Talabat starts first.
+  const queue=[...wanted],drain=async()=>{for(let platform=queue.shift();platform;platform=queue.shift())await attempt(platform);};
+  await Promise.all(Array.from({length:monitorReadSlots},drain));
+ }
+ // One retry, Talabat only, after the other reads have settled. Never while any abandoned statement may still be running.
+ if(monitor?.deadline!==undefined&&failures.talabat?.retrySafe&&!Object.values(failures).some(f=>f.mayStillRun)
+  &&statement.availableMs()>budget.minStatementMs+250)await attempt('talabat');
+ for(const platform of platforms){
+  const entries=roster.filter(r=>emergencySourceTypes[r.source_type]===platform);if(!entries.length)continue;
+  const rows=found[platform]??[],error=sourceErrors[platform];
   for(const r of entries){
    const history=rows.filter(x=>x.source_id===r.source_id),lineages=[...new Set(history.map(x=>x.lineage))];
    const lineage=lineages.length===1?String(lineages[0]):'',asOf=history.length?history.map(x=>x.anchor).sort().at(-1):null;
@@ -99,11 +144,13 @@ export async function readEmergencySeries(db:EmergencyDatabase,now:Date,env:Node
     return {date:x.date,orders,sales,complete:x.complete===true&&!(orders===0&&sales!==null&&sales>0),observedAt:x.observed_at instanceof Date?x.observed_at.toISOString():String(x.observed_at),revision:String(x.revision),context:emergencyContext(platform,x.context)};
    }),...(failure?{error:failure}:{})});
   }
- }));
- return {series:validatedDailySeries(series),sourceErrors};
+ }
+ return {series:validatedDailySeries(series),sourceErrors,reads};
 }
-export async function scanOrderEmergencies(previous:EmergencySnapshot|undefined,now:Date,db:EmergencyDatabase=authDatabase(),env:NodeJS.ProcessEnv=process.env){
- const input=await readEmergencySeries(db,now,env),snapshot=evaluateEmergencySnapshot(input.series,now,previous,input.sourceErrors);
+export async function scanOrderEmergencies(previous:EmergencySnapshot|undefined,now:Date,db:EmergencyDatabase=authDatabase(),env:NodeJS.ProcessEnv=process.env,options:{deadline?:number|undefined;clock?:(()=>number)|undefined}={}){
+ const input=await readEmergencySeries(db,now,env,emergencyHistoryDays,{previous,...options}),snapshot=evaluateEmergencySnapshot(input.series,now,previous,input.sourceErrors,input.reads);
+ // Sanitized operational line: classifications, attempts and timings only.
+ for(const [platform,read] of Object.entries(input.reads))if(read.failure)console.warn(JSON.stringify({event:'emergency_evidence_read',platform,outcome:read.retry?.outcome==='RECOVERED'?'RECOVERED':'FAILED',failure:read.failure,sqlState:read.sqlState??null,retry:read.retry??null,attempts:read.attempts,durationMs:read.durationMs}));
  const urgent=snapshot.rows.filter(r=>r.state==='EMERGENCY');
  if(!urgent.length)return snapshot;
  // Enrich affected sources only, with the same published revisions; failures cannot suppress detection.
@@ -119,7 +166,7 @@ export async function scanOrderEmergencies(previous:EmergencySnapshot|undefined,
    }
   }catch{/* Detection is already valid; absent context remains explicitly unknown. */}
  }));
- return evaluateEmergencySnapshot(input.series,now,previous,input.sourceErrors);
+ return evaluateEmergencySnapshot(input.series,now,previous,input.sourceErrors,input.reads);
 }
 
 /** Scope persisted evidence against the CURRENT roster and grants on EVERY request. */
@@ -131,7 +178,10 @@ export async function readScopedEmergencies(user:AuthUser,db:EmergencyDatabase=a
  const allowed=new Map(roster.map(r=>[emergencySourceTypes[r.source_type]+':'+r.source_id,r]));
  // Explicit projection prevents internal incident/source revision metadata reaching the browser.
  const stale=now.getTime()-Date.parse(snapshot.checkedAt)>2*3600000||Date.parse(snapshot.checkedAt)>now.getTime()+300000||result.rows[0]?.monitor_error==='true';
+ // Only platforms this user is allowed to see; no failure codes leave the server.
+ const visible=new Set(roster.map(r=>emergencySourceTypes[r.source_type]));
+ const degraded=platforms.filter(p=>visible.has(p)&&snapshot.sourceErrors[p]==='DAILY_EVIDENCE_READ_FAILED').map(p=>({platform:p,lastAttemptAt:snapshot.reads?.[p]?.attemptedAt??snapshot.checkedAt,lastSuccessAt:snapshot.reads?.[p]?.lastSuccessAt??null}));
  const rows=snapshot.rows.flatMap(r=>{const active=allowed.get(r.key),diagnosis=publicEmergencyDiagnosis(r.diagnosis);return !active||active.id!==r.branchId?[]:[{key:r.key,branchKey:active.canonical_key,platform:r.platform,brand:active.brand,name:active.display_name,state:stale?'UNKNOWN':r.state,reason:stale?'MONITOR_NOT_CURRENT':r.reason,asOf:r.asOf,expectedDate:r.expectedDate,currentOrders:r.currentOrders,baselineAverage:r.baselineAverage,baselineFrom:r.baselineFrom,baselineTo:r.baselineTo,dropPercent:r.dropPercent,startDate:r.startDate,lastConfirmed:r.lastConfirmed,consecutiveDays:r.consecutiveDays,zeroDays:r.zeroDays,lagDays:r.lagDays,...(!stale&&r.state==='EMERGENCY'&&diagnosis&&diagnosis.date===r.asOf&&diagnosis.baselineFrom===r.baselineFrom&&diagnosis.baselineTo===r.baselineTo?{diagnosis}:{})}];});
- return {state:'READY',checkedAt:snapshot.checkedAt,expectedDate:snapshot.expectedDate,rows,...(user.isOwner?{telegramNeedsReview:result.rows[0]?.delivery_uncertain==='true'}:{})};
+ return {state:'READY',checkedAt:snapshot.checkedAt,expectedDate:snapshot.expectedDate,rows,degraded,...(user.isOwner?{telegramNeedsReview:result.rows[0]?.delivery_uncertain==='true'}:{})};
 }
 
