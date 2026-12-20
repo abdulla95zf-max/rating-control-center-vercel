@@ -1,0 +1,21 @@
+{
+ "comment": "Synthetic. Shared byte for byte by the Noon collector and RCC. An outlet value is [orders, revenue] on the judged day, null for no value, or \"duplicate\" for two chart points. Unlisted outlets use default.",
+ "date": "2026-05-09",
+ "observedDate": "2026-05-10",
+ "cases": [
+  {"name": "complete", "valid": true},
+  {"name": "one outlet with a real zero", "outlets": {"1": [0, 0]}, "valid": true},
+  {"name": "one outlet missing", "outlets": {"1": null}, "valid": false},
+  {"name": "only one outlet present and positive", "default": null, "outlets": {"0": [3, 30]}, "valid": false},
+  {"name": "negative orders", "outlets": {"1": [-1, 0]}, "valid": false},
+  {"name": "negative revenue", "outlets": {"1": [3, -5]}, "valid": false},
+  {"name": "fractional orders", "outlets": {"1": [1.5, 10]}, "valid": false},
+  {"name": "orders as text", "outlets": {"1": ["3", 30]}, "valid": false},
+  {"name": "revenue missing", "outlets": {"1": [3, null]}, "valid": false},
+  {"name": "revenue without orders", "outlets": {"1": [0, 50]}, "valid": false},
+  {"name": "every outlet zero", "default": [0, 0], "valid": false},
+  {"name": "no value anywhere", "default": null, "valid": false},
+  {"name": "two chart points for one day", "outlets": {"1": "duplicate"}, "only": "week", "valid": false},
+  {"name": "complete but observed before 09:30", "observedTime": "09:29:00", "valid": false}
+ ]
+}
