@@ -12,7 +12,7 @@ type Platform=typeof PLATFORMS[number];
 type Health='OK'|'DELAYED'|'UNKNOWN';
 type State={health:Health;lastSuccess:string|null};
 type Saved={checkedAt:string;platforms:Partial<Record<Platform,State>>;orderEmergencies?:EmergencySnapshot;emergencyPending?:boolean;emergencyError?:boolean;emergencyDeliveryUncertain?:boolean;healthNotificationPending?:boolean};
-type EmergencyHooks={scan:(previous:EmergencySnapshot|undefined,now:Date)=>Promise<EmergencySnapshot>;queue:typeof queueEmergencyEvents;drain:typeof drainEmergencyEvents};
+type EmergencyHooks={deliverooEnabled?:boolean;scan:(previous:EmergencySnapshot|undefined,now:Date)=>Promise<EmergencySnapshot>;queue:typeof queueEmergencyEvents;drain:typeof drainEmergencyEvents};
 export interface WatchdogStore {
   locked<T>(action:(previous:Saved|null,save:(next:Saved)=>Promise<void>)=>Promise<T>):Promise<T|null>;
 }
@@ -83,7 +83,7 @@ export async function runWatchdog(store:WatchdogStore,read:()=>Promise<Observati
     next.healthNotificationPending=healthNotifyFailed;
     if(emergency){
       const old=previous?.orderEmergencies;
-      if(!old||!validEmergencySnapshot(old)||at-Date.parse(old.checkedAt)>=HOUR||old.rows.some(row=>row.state==='EMERGENCY'&&!row.diagnosis)){
+      if(!old||!validEmergencySnapshot(old)||at-Date.parse(old.checkedAt)>=HOUR||old.rows.some(row=>row.state==='EMERGENCY'&&!row.diagnosis&&(row.platform!=='deliveroo'||emergency.deliverooEnabled===true))){
         try{const snapshot=await emergency.scan(validEmergencySnapshot(old)?old:undefined,new Date(at));await emergency.queue(snapshot,validEmergencySnapshot(old)?old:undefined);next.orderEmergencies=snapshot;next.emergencyPending=true;next.emergencyError=false;}
         catch{next.emergencyError=true;}
       }
@@ -125,7 +125,7 @@ export function createWatchdogHandler(env:NodeJS.ProcessEnv=process.env,fetcher:
         const result=await fetchLatestRatings({host:'',port:0,talabatDatabasePath:'',publicDirectory:'',autoRefreshSeconds:60,
           ratingsApiUrl:env.RATINGS_API_URL||'',ratingsApiToken:env.RATINGS_API_TOKEN||''},bounded);
         return result.platforms;
-      },text=>telegram(text,env,fetcher),Date.now,env.ORDER_EMERGENCY_ALERTS_ENABLED==='1'?{scan:(old,now)=>scanOrderEmergencies(old,now,authDatabase(),env,{deadline}),queue:queueEmergencyEvents,drain:drainEmergencyEvents}:undefined);
+      },text=>telegram(text,env,fetcher),Date.now,env.ORDER_EMERGENCY_ALERTS_ENABLED==='1'?{deliverooEnabled:env.DELIVEROO_EMERGENCY_ENABLED==='true',scan:(old,now)=>scanOrderEmergencies(old,now,authDatabase(),env,{deadline}),queue:queueEmergencyEvents,drain:drainEmergencyEvents}:undefined);
       return send(result?200:202,result??{code:'BUSY',alertsSent:false});
     }catch{return send(503,{error:'WATCHDOG_CHECK_FAILED'});}
   };

@@ -5,7 +5,7 @@ import {emergencyContext,scanOrderEmergencies,readScopedEmergencies} from '../sr
 const now=new Date('2026-11-19T10:00:00Z');
 const context=(overrides:Partial<EmergencyContext>={}):EmergencyContext=>({kind:'events',impressions:1000,visits:100,cart:20,placed:10,cancelled:0,offlineMinutes:0,scheduledMinutes:600,...overrides});
 function input(current:Partial<EmergencyContext>={}):OrderSeries{return {key:'talabat:1',platform:'talabat',sourceId:'1',branchId:'b',brand:'FRB',name:'Branch',lineage:'source',asOf:'2026-11-18',points:Array.from({length:8},(_,i)=>({date:calendarDay('2026-11-11',i),orders:i===7?1:5,complete:true,revision:'r'+i,observedAt:now.toISOString(),context:context(i===7?current:{})}))};}
-const diagnose=(s:OrderSeries)=>evaluateEmergencySnapshot([s],now).rows[0]!.diagnosis!;
+const diagnose=(s:OrderSeries)=>evaluateEmergencySnapshot([s],now,undefined,{},undefined,{deliverooEmergency:true}).rows[0]!.diagnosis!;
 test('matched visibility and ordering evidence selects a specific next check without asserting a cause',()=>{
  const traffic=diagnose(input({visits:10,impressions:100,placed:1}));assert.equal(traffic.primary?.code,'VISITS');assert.equal(traffic.primary?.baseline,100);assert.equal(traffic.primary?.current,10);
  const ordering=diagnose(input({placed:1}));assert.equal(ordering.primary?.code,'ORDERING');assert.equal(ordering.primary?.baseline,10);assert.equal(ordering.primary?.current,1);assert.match(ordering.primary?.check||'',/menu/);assert.match(ordering.limits.at(-1)!,/do not establish/);

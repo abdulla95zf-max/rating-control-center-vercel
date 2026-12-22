@@ -148,10 +148,10 @@ export async function readEmergencySeries(db:EmergencyDatabase,now:Date,env:Node
  return {series:validatedDailySeries(series),sourceErrors,reads};
 }
 export async function scanOrderEmergencies(previous:EmergencySnapshot|undefined,now:Date,db:EmergencyDatabase=authDatabase(),env:NodeJS.ProcessEnv=process.env,options:{deadline?:number|undefined;clock?:(()=>number)|undefined}={}){
- const input=await readEmergencySeries(db,now,env,emergencyHistoryDays,{previous,...options}),snapshot=evaluateEmergencySnapshot(input.series,now,previous,input.sourceErrors,input.reads);
+ const input=await readEmergencySeries(db,now,env,emergencyHistoryDays,{previous,...options}),guard={deliverooEmergency:env.DELIVEROO_EMERGENCY_ENABLED==='true'},snapshot=evaluateEmergencySnapshot(input.series,now,previous,input.sourceErrors,input.reads,guard);
  // Sanitized operational line: classifications, attempts and timings only.
  for(const [platform,read] of Object.entries(input.reads))if(read.failure)console.warn(JSON.stringify({event:'emergency_evidence_read',platform,outcome:read.retry?.outcome==='RECOVERED'?'RECOVERED':'FAILED',failure:read.failure,sqlState:read.sqlState??null,retry:read.retry??null,attempts:read.attempts,durationMs:read.durationMs}));
- const urgent=snapshot.rows.filter(r=>r.state==='EMERGENCY');
+ const urgent=snapshot.rows.filter(r=>r.state==='EMERGENCY'&&(r.platform!=='deliveroo'||guard.deliverooEmergency));
  if(!urgent.length)return snapshot;
  // Enrich affected sources only, with the same published revisions; failures cannot suppress detection.
  await Promise.all((['talabat','keeta','noon','deliveroo'] as const).map(async platform=>{
@@ -166,7 +166,7 @@ export async function scanOrderEmergencies(previous:EmergencySnapshot|undefined,
    }
   }catch{/* Detection is already valid; absent context remains explicitly unknown. */}
  }));
- return evaluateEmergencySnapshot(input.series,now,previous,input.sourceErrors,input.reads);
+ return evaluateEmergencySnapshot(input.series,now,previous,input.sourceErrors,input.reads,guard);
 }
 
 /** Scope persisted evidence against the CURRENT roster and grants on EVERY request. */

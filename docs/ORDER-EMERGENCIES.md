@@ -70,3 +70,14 @@ Disable the environment flag to stop new scans and delivery without altering col
 - Bounded read-only dry runs also observed occasional Talabat history timeouts; those remain source-specific unknown evidence, not fabricated zero trading or explanations. Context enrichment errors are isolated from detection. Neither the 8.7-second run nor local query timings establish monthly Neon cost/savings.
 
 Noon and Keeta share the Daily Orders readiness checks (see DAILY-ORDERS.md). An invalid current day yields UNKNOWN. An incomplete seven-day window prevents a new alert. A missing or invalid baseline day within the requested window yields UNKNOWN (BASELINE_UNVERIFIED). Older days age out without blocking recovery. The frozen total remains unchanged. Uncorroborated zeros yield ALL_ZERO_UNCONFIRMED. Early Noon observations retain their report date to avoid falling back to an older day. No automatic recovery on missing evidence.
+
+## Deliveroo emergency guard (temporary, `DELIVEROO_EMERGENCY_ENABLED`)
+
+Deliveroo daily order points have no verified readiness rule yet (a point can be a provisional zero, and saved history can be replayed after a collection gap). Until one is approved, Deliveroo emergencies are guarded:
+
+- **Default off.** Only the exact value `true` turns Deliveroo emergencies on; unset, empty, `1`, `TRUE` or anything else keeps them off. The check is default-deny inside `evaluateEmergencySnapshot`, so a caller that omits the option is guarded too.
+- **While off**, Deliveroo rows are `UNKNOWN` with reason `DELIVEROO_EMERGENCY_DISABLED`. No incident is opened, updated or resolved, nothing is queued, and no Telegram message mentions Deliveroo. Evidence is still read and the daily audit still shows the dated points; a missing day never becomes zero.
+- **Open incidents are preserved unchanged** (incident and row, even if later evidence recovers or disappears) and are never closed by the guard.
+- **Replay protection when turned on.** The first scan after the guard was off, or never on, may rebuild an incident from saved history. Such an incident is shown (`EMERGENCY`) but marked `silent`: no OPEN and no EXIT message. Incidents that begin after that scan, and incidents already announced before the pause, notify normally. Snapshots without the `deliverooGuard` field (written before this change) never announce Deliveroo.
+- Only Deliveroo is affected. Talabat, Keeta, Noon, Deliveroo ratings, Core delivery, Branch Lens, historical Operations and `DELIVEROO_RATINGS_ENABLED` are untouched.
+- **Not implemented, on purpose:** a fixed readiness hour, mandatory 24-hour double confirmation, positive-history-based zero confirmation. Pending Telegram events queued before this change are not removed by the guard; check the outbox before first deployment.
