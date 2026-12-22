@@ -37,3 +37,5 @@ A report date is claimed once, before transmission, in `dashboard_daily_order_de
 Requires `CRON_SECRET` (at least 32 characters), `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` and the database table.
 
 Each brand starts a new PDF page and repeats its heading every 34 branches.
+
+Deliveroo values are provisional: they are saved observations with no verified readiness rule yet. They are still shown (a reported `0` stays `0`; a missing, duplicate or incomplete day stays `—`), marked with `*` in the dialog and PDF, and the PDF/dialog explain the mark. This labelling does not depend on `DELIVEROO_EMERGENCY_ENABLED`. API rows carry `provisional: boolean[]` aligned with `counts`.

@@ -23,7 +23,7 @@
    for(const name of data.headers.slice(1)){
     const th=document.createElement('th');th.scope='col';th.textContent=name;head.append(th);
    }
-   let body,brand;
+   let body,brand,anyProvisional=false;
    for(const r of data.rows){
     if(!body||brand!==r.brand){
      brand=r.brand;
@@ -33,10 +33,16 @@
      heading.textContent=brand;body.insertRow().append(heading);
     }
     const row=body.insertRow();
-    for(const v of [r.branch,...r.counts])row.insertCell().textContent=v??'—';
+    row.insertCell().textContent=r.branch;
+    r.counts.forEach((v,i)=>{
+     const cell=row.insertCell(),provisional=v!==null&&v!==undefined&&r.provisional?.[i]===true;
+     cell.textContent=(v??'—')+(provisional?'*':'');
+     if(provisional){cell.title='Provisional: not verified as final';anyProvisional=true;}
+    });
    }
    const notes=[];
    if(data.failed?.length){const note=document.createElement('p');note.setAttribute('role','status');note.textContent='Read failed: '+data.failed.join(', ');notes.push(note);}
+   if(anyProvisional){const note=document.createElement('p');note.setAttribute('role','status');note.textContent='* Provisional: Deliveroo daily values are saved observations not yet verified as final. 0 is a reported zero; — means no value.';notes.push(note);}
    area.replaceChildren(...notes,table);
   }catch{
    if(current!==seq)return;

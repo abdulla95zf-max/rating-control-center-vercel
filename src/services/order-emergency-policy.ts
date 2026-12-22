@@ -6,10 +6,10 @@ export type EmergencyPlatform='talabat'|'keeta'|'noon'|'deliveroo';
 export type EmergencyBranch={key:string;platform:EmergencyPlatform;sourceId:string;branchId:string;brand:string;name:string};
 export type DailyOrders={date:string;orders:number|null;sales?:number|null;complete:boolean;zeroUnconfirmed?:boolean;observedAt:string;revision:string;context?:EmergencyContext};
 export type OrderSeries=EmergencyBranch&{lineage:string;loadedFrom?:string;asOf:string|null;points:DailyOrders[];error?:string};
-export type OrderIncident={branchId:string;lineage:string;startDate:string;lastConfirmed:string;baselineFrom:string;baselineTo:string;baselineTotal:number;consecutiveDays:number;zeroDays:number};
+export type OrderIncident={branchId:string;lineage:string;startDate:string;lastConfirmed:string;baselineFrom:string;baselineTo:string;baselineTotal:number;consecutiveDays:number;zeroDays:number;silent?:true};
 export type OrderAssessment=EmergencyBranch&{state:'EMERGENCY'|'NORMAL'|'LOW_VOLUME'|'INSUFFICIENT'|'UNKNOWN';reason:string|null;asOf:string|null;expectedDate:string;currentOrders:number|null;baselineAverage:number|null;baselineTotal:number|null;baselineFrom:string|null;baselineTo:string|null;dropPercent:number|null;startDate:string|null;lastConfirmed:string|null;consecutiveDays:number;zeroDays:number;lagDays:number|null};
 export type DailyAudit={accountKey:string|null;latestComplete:string|null;from:string;to:string;missing:string[];weeks:{from:string;to:string;orderDays:number;salesDays:number;orders:number|null;sales:number|null}[]};
-export type EmergencySnapshot={version:1;checkedAt:string;expectedDate:string;rows:(OrderAssessment&{diagnosis?:EmergencyDiagnosis;audit?:DailyAudit})[];incidents:Record<string,OrderIncident>;sourceErrors:Partial<Record<EmergencyPlatform,string>>;reads?:Partial<Record<EmergencyPlatform,PlatformRead>>};
+export type EmergencySnapshot={version:1;checkedAt:string;expectedDate:string;rows:(OrderAssessment&{diagnosis?:EmergencyDiagnosis;audit?:DailyAudit})[];incidents:Record<string,OrderIncident>;sourceErrors:Partial<Record<EmergencyPlatform,string>>;deliverooGuard?:'ENABLED'|'DISABLED';reads?:Partial<Record<EmergencyPlatform,PlatformRead>>};
 export const calendarDay=(date:string,offset:number)=>new Date(Date.parse(date+'T00:00:00Z')+offset*86400000).toISOString().slice(0,10);
 export const dubaiDay=(now:Date)=>new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Dubai',year:'numeric',month:'2-digit',day:'2-digit'}).format(now);
 export const validDay=(value:unknown):value is string=>typeof value==='string'&&/^\d{4}-\d\d-\d\d$/.test(value)&&Number.isFinite(Date.parse(value))&&new Date(value).toISOString().slice(0,10)===value;
@@ -75,11 +75,33 @@ export function assessOrderSeries(series:OrderSeries,now:Date,previous?:OrderInc
  return {row:final,...(open?{incident:open}:{})};
 }
 
-export function evaluateEmergencySnapshot(series:OrderSeries[],now:Date,previous?:EmergencySnapshot,sourceErrors:EmergencySnapshot['sourceErrors']={},reads?:EmergencySnapshot['reads']):EmergencySnapshot{
+/**
+ * Temporary Deliveroo-only guard (DELIVEROO_EMERGENCY_ENABLED). Unless `deliverooEmergency` is exactly true, Deliveroo series are
+ * never assessed: no incident is opened, updated or closed, and a previous incident and its row are carried over unchanged.
+ * Without such an incident the row is UNKNOWN, never zero and never NORMAL. Default-deny: a caller that omits the option is guarded.
+ */
+export type EmergencyOptions={deliverooEmergency?:boolean};
+function pausedDeliveroo(s:OrderSeries,now:Date,previous?:EmergencySnapshot):{row:EmergencySnapshot['rows'][number];incident?:OrderIncident}{
+ const kept=previous?.incidents[s.key],incident=kept&&incidentValid(kept)&&kept.branchId===s.branchId?kept:undefined;
+ const old=previous?.rows.find(r=>r.key===s.key&&r.platform==='deliveroo'&&r.branchId===s.branchId),audit=dailyAudit(s,now);
+ if(incident&&old)return {row:{...old,audit},incident};
+ const expectedDate=calendarDay(dubaiDay(now),-1);
+ const row:OrderAssessment={key:s.key,platform:s.platform,sourceId:s.sourceId,branchId:s.branchId,brand:s.brand,name:s.name,state:'UNKNOWN',reason:'DELIVEROO_EMERGENCY_DISABLED',asOf:s.asOf,expectedDate,currentOrders:null,baselineAverage:null,baselineTotal:null,baselineFrom:null,baselineTo:null,dropPercent:null,startDate:null,lastConfirmed:null,consecutiveDays:0,zeroDays:0,lagDays:validDay(s.asOf)?(Date.parse(expectedDate)-Date.parse(s.asOf))/86400000:null};
+ return {row:{...row,audit},...(incident?{incident}:{})};
+}
+export function evaluateEmergencySnapshot(series:OrderSeries[],now:Date,previous?:EmergencySnapshot,sourceErrors:EmergencySnapshot['sourceErrors']={},reads?:EmergencySnapshot['reads'],options:EmergencyOptions={}):EmergencySnapshot{
  if(series.length>500||new Set(series.map(s=>s.key)).size!==series.length)throw Error('EMERGENCY_SCOPE_INVALID');
- const rows:EmergencySnapshot['rows']=[],incidents:Record<string,OrderIncident>={};
- for(const s of series){const result=assessOrderSeries(s,now,previous?.incidents[s.key]);const diagnosis=diagnoseOrderEmergency(result.row,s.points.filter(p=>pointValid(p,p.date,now)));rows.push({...result.row,audit:dailyAudit(s,now),...(diagnosis?{diagnosis}:{})});if(result.incident)incidents[s.key]=result.incident;}
- const snapshot:EmergencySnapshot={version:1,checkedAt:now.toISOString(),expectedDate:calendarDay(dubaiDay(now),-1),rows,incidents,sourceErrors,...(reads?{reads}:{})};
+ const enabled=options.deliverooEmergency===true,rows:EmergencySnapshot['rows']=[],incidents:Record<string,OrderIncident>={};
+ for(const s of series){
+  if(s.platform==='deliveroo'&&!enabled){const paused=pausedDeliveroo(s,now,previous);rows.push(paused.row);if(paused.incident)incidents[s.key]=paused.incident;continue;}
+  const result=assessOrderSeries(s,now,previous?.incidents[s.key]);const diagnosis=diagnoseOrderEmergency(result.row,s.points.filter(p=>pointValid(p,p.date,now)));rows.push({...result.row,audit:dailyAudit(s,now),...(diagnosis?{diagnosis}:{})});
+  if(!result.incident)continue;
+  // First scan after the guard was off (or never on): a Deliveroo incident that is new to the snapshot comes from replaying saved
+  // history, not from a transition this monitor observed. It stays visible but silent: no OPEN and no EXIT message.
+  const prior=previous?.incidents[s.key],replayed=s.platform==='deliveroo'&&previous?.deliverooGuard!=='ENABLED'&&(!prior||prior.startDate!==result.incident.startDate);
+  incidents[s.key]=replayed?{...result.incident,silent:true}:result.incident;
+ }
+ const snapshot:EmergencySnapshot={version:1,checkedAt:now.toISOString(),expectedDate:calendarDay(dubaiDay(now),-1),rows,incidents,sourceErrors,deliverooGuard:enabled?'ENABLED':'DISABLED',...(reads?{reads}:{})};
  // Optional audit must never displace the established emergency snapshot byte budget.
  if(Buffer.byteLength(JSON.stringify(snapshot))>500000)for(const row of rows)delete row.audit;
  return snapshot;

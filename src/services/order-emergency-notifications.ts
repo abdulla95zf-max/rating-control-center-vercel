@@ -6,9 +6,13 @@ export function emergencyEvents(next:EmergencySnapshot,previous?:EmergencySnapsh
  const events:{id:string;body:string}[]=[];
  const clean=(s:string)=>s.replace(/[\r\n\u0000-\u001f]/g,' ').slice(0,100);
  for(const r of next.rows){
+  // Deliveroo is guarded: nothing is announced unless this snapshot was evaluated with the guard on, and incidents that only
+  // reappeared by replaying saved history (silent) are neither opened nor closed by message.
+  if(r.platform==='deliveroo'&&next.deliverooGuard!=='ENABLED')continue;
   const old=previous?.incidents[r.key];
   const type=r.state==='EMERGENCY'?'OPEN':r.state==='NORMAL'&&old&&r.asOf&&r.asOf>=old.lastConfirmed&&!next.incidents[r.key]?'EXIT':null;
-  if(!type)continue;const start=type==='OPEN'?r.startDate:old!.startDate;
+  if(!type)continue;
+  if(r.platform==='deliveroo'&&(type==='OPEN'?next.incidents[r.key]?.silent:old?.silent))continue;const start=type==='OPEN'?r.startDate:old!.startDate;
   const id=createHash('sha256').update(JSON.stringify([r.key,r.branchId,start,type])).digest('hex');
   const metric=(r:OrderAssessment)=>`${r.currentOrders} سفارش | مبنا ${r.baselineAverage?.toFixed(2)} در روز`;
   const body=type==='OPEN'?`افت اضطراری سفارش — ${clean(r.platform)}\n${clean(r.name)}\n${r.asOf}: ${metric(r)} | افت ${r.dropPercent?.toFixed(1)}٪\nشروع ${start} | ${r.consecutiveDays} روز تأییدشدهٔ متوالی. منو و دسترس‌پذیری بررسی شود؛ علت قطعی نیست.`:

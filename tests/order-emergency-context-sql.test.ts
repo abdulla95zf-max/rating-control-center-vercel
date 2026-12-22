@@ -29,7 +29,7 @@ for(const current of [0,1])test(current===0?'all-zero Noon and Keeta revisions s
  }
  const deliveroo={startDate:'2026-10-20',endDate:'2026-11-18',rows:[{storeId:'1',orgId:'o',code:'SUCCESS',startDate:'2026-10-20',endDate:'2026-11-18',metrics:[{name:'total_orders',series},{name:'total_rejected_orders',series:rejections}]}]};
  await pg.query('INSERT INTO deliveroo_operations_snapshots VALUES($1,30,$2,$3,$4,$4,$5::jsonb)',[randomUUID(),'2026-10-20','2026-11-18',now.toISOString(),JSON.stringify(deliveroo)]);
- const result=await scanOrderEmergencies(undefined,now,db,{NOON_RATINGS_ENABLED:'true',DELIVEROO_RATINGS_ENABLED:'true'});
+ const result=await scanOrderEmergencies(undefined,now,db,{NOON_RATINGS_ENABLED:'true',DELIVEROO_RATINGS_ENABLED:'true',DELIVEROO_EMERGENCY_ENABLED:'true'});
  assert.deepEqual(result.sourceErrors,{});assert.equal(result.rows.length,4);if(current===0){
   for(const row of result.rows)assert.equal(row.state,['noon','keeta'].includes(row.platform)?'UNKNOWN':'EMERGENCY');
   for(const row of result.rows.filter(r=>['keeta','noon'].includes(r.platform)))assert.equal(row.reason,'ALL_ZERO_UNCONFIRMED');
@@ -37,7 +37,7 @@ for(const current of [0,1])test(current===0?'all-zero Noon and Keeta revisions s
    INSERT INTO dashboard_branch_sources VALUES('performance:keeta','2','peer');
    UPDATE keeta_performance_period_snapshots SET payload=jsonb_set(payload,'{shops}',(payload->'shops') || '[{"shopId":"2","business":{"shop_valid_order_num":6}}]'::jsonb);
    UPDATE noon_performance_snapshots SET observed_at='2026-11-19T07:56:00+04:00' WHERE period_to='2026-11-18';`);
-  const again=await scanOrderEmergencies(undefined,now,db,{NOON_RATINGS_ENABLED:'true',DELIVEROO_RATINGS_ENABLED:'true'});
+  const again=await scanOrderEmergencies(undefined,now,db,{NOON_RATINGS_ENABLED:'true',DELIVEROO_RATINGS_ENABLED:'true',DELIVEROO_EMERGENCY_ENABLED:'true'});
   const zero=again.rows.find(r=>r.platform==='keeta'&&r.sourceId==='1')!;
   assert.equal(zero.state,'EMERGENCY');assert.equal(zero.zeroDays,1);
   const early=again.rows.find(r=>r.platform==='noon')!;
