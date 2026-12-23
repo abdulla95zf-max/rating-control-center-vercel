@@ -10,6 +10,7 @@ import {createKeetaSchedulerHandler} from './services/keeta-scheduler.ts';
 import {createNoonSchedulerHandler} from './services/noon-scheduler.ts';
 import {readTalabatReviews} from './services/talabat-reviews.ts';
 import {readDeliverooOperations,scopeDeliverooOperations} from './services/deliveroo-operations.ts';
+import {createDeliverooSchedulerHandler} from './services/deliveroo-scheduler.ts';
 import {readDeliverooHistory} from './services/deliveroo-ratings.ts';
 import {readKeetaPeriod} from './services/keeta-periods.ts';
 import {validateKeetaPeriod,requestStatus as keetaRequestStatus,enqueueKeetaPerformance} from './services/keeta-performance-requests.ts';
@@ -55,6 +56,7 @@ export function createCloudHandler(route: 'config' | 'health' | 'ratings' | 'per
         console.error('DAILY_DELIVERY_FAILED',['CONFIG','ROSTER_UNAVAILABLE','SOURCES_UNAVAILABLE','DELIVERY'].includes(e?.message)?e.message:'UNEXPECTED');
         return send(503,{error:'DAILY_DELIVERY_FAILED'});}
     }
+    if(route==='config'&&requestUrl.searchParams.get('scheduler')==='deliveroo')return createDeliverooSchedulerHandler(env,fetcher)(request,response);
     if(route==='config'&&requestUrl.searchParams.get('scheduler')==='keeta')return createKeetaSchedulerHandler(env,fetcher)(request,response);
     if(route==='config'&&requestUrl.searchParams.get('scheduler')==='noon')return createNoonSchedulerHandler(env,fetcher)(request,response);
     if(route==='config'&&requestUrl.searchParams.has('scheduler'))return createTalabatSchedulerHandler(env,fetcher)(request,response);
