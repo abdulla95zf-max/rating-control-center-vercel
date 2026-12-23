@@ -16,7 +16,7 @@ Counts come from `readEmergencySeries` limited to one day, so completeness rules
 
 `—` means unavailable, `0` a confirmed zero.
 
-Keeta and Noon save all-zero results before the portal has processed a day (observed December 2026: every store zero and no sales, later replaced by real counts; Noon values observed before the roughly 09:00 refresh were 0 or a small fraction). Daily Orders and emergency monitoring accept a zero only alongside a valid positive order count for the same platform, account, day and revision. Fully idle accounts remain unavailable. Noon observations before 09:30 Dubai the following day are excluded. This heuristic cannot detect every partial positive result.
+Keeta and Noon save all-zero results before the portal has processed a day (observed December 2026: every store zero and no sales, later replaced by real counts; Noon values observed before the roughly 09:00 refresh were 0 or a small fraction). Daily Orders and emergency monitoring accept a zero only alongside a valid positive order count for the same platform, account, day and revision. Fully idle accounts remain unavailable. Noon observations before 09:30 Dubai the following day are excluded. An external scheduler for collecting Noon after that time is described in `docs/NOON-DAILY-ORDERS-SCHEDULER.md`; it is disabled unless configured. This heuristic cannot detect every partial positive result.
 
  A platform whose read failed is named under the table.
 

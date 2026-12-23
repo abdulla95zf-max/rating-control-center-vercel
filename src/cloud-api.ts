@@ -7,6 +7,7 @@ import {dailyOrders,sendDaily} from './services/daily-orders.ts';
 import {createWatchdogHandler,watchdogAuthorized} from './services/collector-watchdog.ts';
 import {createTalabatSchedulerHandler} from './services/talabat-scheduler.ts';
 import {createKeetaSchedulerHandler} from './services/keeta-scheduler.ts';
+import {createNoonSchedulerHandler} from './services/noon-scheduler.ts';
 import {readTalabatReviews} from './services/talabat-reviews.ts';
 import {readDeliverooOperations,scopeDeliverooOperations} from './services/deliveroo-operations.ts';
 import {readDeliverooHistory} from './services/deliveroo-ratings.ts';
@@ -55,6 +56,7 @@ export function createCloudHandler(route: 'config' | 'health' | 'ratings' | 'per
         return send(503,{error:'DAILY_DELIVERY_FAILED'});}
     }
     if(route==='config'&&requestUrl.searchParams.get('scheduler')==='keeta')return createKeetaSchedulerHandler(env,fetcher)(request,response);
+    if(route==='config'&&requestUrl.searchParams.get('scheduler')==='noon')return createNoonSchedulerHandler(env,fetcher)(request,response);
     if(route==='config'&&requestUrl.searchParams.has('scheduler'))return createTalabatSchedulerHandler(env,fetcher)(request,response);
     if(route==='config'&&requestUrl.searchParams.get('watchdog')==='1')return createWatchdogHandler(env,fetcher)(request,response);
     if(route==='performance'&&request.method==='POST'&&requestUrl.searchParams.get('dataset')==='keeta'){

@@ -23,7 +23,7 @@ async function newestSnapshot(query:(text:string,values:unknown[])=>Promise<{row
  * An observation time counts only when the row and its payload agree on it and it is not ahead of the clock.
  * No skew allowance: a rejection costs one extra collection or a status that clears on a later read.
  */
-const soundObservation=(s:{observedAt:number;payloadObservedAt:number},now:number)=>Number.isFinite(s.observedAt)&&s.payloadObservedAt===s.observedAt&&s.observedAt<=now;
+export const soundObservation=(s:{observedAt:number;payloadObservedAt:number},now:number)=>Number.isFinite(s.observedAt)&&s.payloadObservedAt===s.observedAt&&s.observedAt<=now;
 /** Whether what a finished request left on the page was complete when it was observed. No age limit. */
 async function evidence(db:any,period:{startDate:string;endDate:string}):Promise<'CONFIRMED'|'NOT_CONFIRMED'|'MISSING'>{
  const newest=await newestSnapshot((text,values)=>db.query({text,values,query_timeout:5000}),period);
