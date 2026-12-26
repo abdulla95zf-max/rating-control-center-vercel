@@ -3,6 +3,7 @@ import type {IncomingMessage,ServerResponse} from 'node:http';
 import {changePassword,createUser,currentUser,deleteUser,listUsers,login,logout,readJson,requireUser,resetPassword,sameOrigin,setBranchActive,updateUser} from './auth.ts';
 import {fetchLatestRatings} from './services/latest-ratings-proxy.ts';
 import {registerBranchSources} from './services/branch-registry.ts';
+import {branchLabels} from './services/branch-display.ts';
 
 function headers(response:ServerResponse){response.setHeader('Content-Type','application/json; charset=utf-8');response.setHeader('Cache-Control','no-store, private');response.setHeader('X-Content-Type-Options','nosniff');}
 function send(response:ServerResponse,status:number,body:unknown){response.statusCode=status;response.end(JSON.stringify(body));}
@@ -31,8 +32,13 @@ export function createAccessOptionsHandler(env:NodeJS.ProcessEnv=process.env,fet
   const user=await requireUser(request,response);if(!user)return;if(user.role!=='admin'||!hasFeature(user,'users.manage'))return send(response,403,{error:'Administrator access required'});
   const result=await fetchLatestRatings({host:'',port:0,talabatDatabasePath:'',publicDirectory:'',autoRefreshSeconds:60,ratingsApiUrl:env.RATINGS_API_URL||'',ratingsApiToken:env.RATINGS_API_TOKEN||''},fetcher);
   const registry=await registerBranchSources(result.ratings.map((row:any)=>({sourceType:`rating:${row.platform}`,sourceId:String(row.storeIdentityKey),storeName:String(row.storeName||'')}))),identities=[...new Map([...registry.values()].map(item=>[item.id,item])).values()];
+  // A branch record takes the approved display name unless another store of the same platform is saved on it.
+  // A relocated store is named only when it is alone there, with its old name kept visible: access still follows the saved record.
+  const names=new Map<string,Set<string|null>>(),moved=new Map<string,string>(),stores=new Map<string,number>();
+  for(const row of result.ratings){const record=registry.get(`rating:${row.platform}\0${row.storeIdentityKey}`),key=record?.id+'\0'+row.platform;if(!record)continue;stores.set(record.id,(stores.get(record.id)??0)+1);if(branchLabels.relocated(row.platform,row.storeIdentityKey))moved.set(record.id,`${branchLabels.store(row.platform,row.storeIdentityKey,branchLabels.today())} (formerly ${branchLabels.branch(record.branch,record.brand)})`);names.set(key,(names.get(key)??new Set()).add(branchLabels.store(row.platform,row.storeIdentityKey)));}
+  const displayBranch=(id:string)=>{for(const platform of ['talabat','keeta']){const found=[...names.get(id+'\0'+platform)??[]];if(found.length===1&&found[0])return {displayBranch:found[0]};}return moved.has(id)&&stores.get(id)===1?{displayBranch:moved.get(id)}:{};};
   const brands=[...new Set(identities.map(item=>item.brand))].sort((a,b)=>a.localeCompare(b));
-  const branches=identities.map(item=>({key:item.id,brand:item.brand,branch:item.branch,label:item.displayName,active:item.active})).sort((a,b)=>a.label.localeCompare(b.label));
+  const branches=identities.map(item=>({key:item.id,brand:item.brand,branch:item.branch,label:item.displayName,active:item.active,...displayBranch(item.id)})).sort((a,b)=>a.label.localeCompare(b.label));
   return send(response,200,{brands,branches,canSetFeatureAccess:user.isOwner,features:user.isOwner?featureCatalog:[]});
  }catch{return send(response,503,{error:'Access options are temporarily unavailable'});}};
 }

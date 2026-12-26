@@ -1,14 +1,13 @@
-import '../../public/branch-labels.js';
 import {authDatabase} from '../auth.ts';
 import {validatedDailySeries,emergencySourceTypes,readEmergencySeries,type EmergencyDatabase} from './order-emergency-reader.ts';
 import {calendarDay,dubaiDay,type OrderSeries} from './order-emergency-policy.ts';
 import {dailyPdf} from './daily-pdf.ts';
+import {branchLabels as labels} from './branch-display.ts';
 
 const platforms=['talabat','keeta','noon','deliveroo'] as const;
 const names={talabat:'Talabat',keeta:'Keeta',noon:'Noon',deliveroo:'Deliveroo'};
 /** Columns whose saved daily values have no verified readiness rule yet: shown, but never as final. Zero and missing stay distinct. */
 export const provisionalColumns:ReadonlySet<number>=new Set([platforms.indexOf('deliveroo')]);
-const labels=(globalThis as unknown as {BranchLabels:{brand(v:string):string;branch(v:string,brand:string):string}}).BranchLabels;
 export const yesterday=(now=Date.now())=>calendarDay(dubaiDay(new Date(now)),-1);
 type Entry={id:string,brand:string,branch:string,source_type:string|null,source_id:string|null};
 export function assemble(date:string,roster:Entry[],series:(Pick<OrderSeries,'key'|'points'>&Partial<Pick<OrderSeries,'lineage'|'error'>>)[],failed:string[]=[]){
@@ -19,12 +18,21 @@ export function assemble(date:string,roster:Entry[],series:(Pick<OrderSeries,'ke
   values.set(s.key,usable&&typeof p.orders==='number'&&Number.isSafeInteger(p.orders)&&p.orders>=0?p.orders:null);
  }
  const branches=new Map<string,{brand:string,branch:string,sources:Map<number,string[]>}>();
+ // One record is one physical branch: its approved store names the row for every platform on it.
+ const approvedNames=new Map<string,{platform:string,name:string}>();
+ for(const r of roster){
+  const platform=emergencySourceTypes[r.source_type as keyof typeof emergencySourceTypes],name=platform&&r.source_id&&!labels.relocated(platform,r.source_id)?labels.store(platform,r.source_id):null;
+  if(name)approvedNames.set(r.id,{platform,name});
+ }
  for(const r of roster){
   const platform=emergencySourceTypes[r.source_type as keyof typeof emergencySourceTypes];
   // A branch without any order source has nothing to report and is left out.
   if(!platform||!r.source_id)continue;
-  let b=branches.get(r.id);
-  if(!b)branches.set(r.id,b={brand:labels.brand(r.brand),branch:labels.branch(r.branch,r.brand),sources:new Map()});
+  // Another store of the approved store's own platform keeps the saved name, so neither value is suppressed.
+  // A relocated store moves alone, by report date: other sources on its old record stay at the old location.
+  const shared=approvedNames.get(r.id),approved=labels.store(platform,r.source_id,date)??(shared&&shared.platform!==platform?shared.name:null),key=r.id+'\0'+(approved??'');
+  let b=branches.get(key);
+  if(!b)branches.set(key,b={brand:labels.brand(r.brand),branch:approved??labels.branch(r.branch,r.brand),sources:new Map()});
   const i=platforms.indexOf(platform);
   b.sources.set(i,[...b.sources.get(i)??[],platform+':'+r.source_id]);
  }

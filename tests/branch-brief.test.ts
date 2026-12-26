@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
-const context:any={};vm.createContext(context);vm.runInContext(fs.readFileSync('public/branch-brief.js','utf8'),context);
+const context:any={};vm.createContext(context);vm.runInContext(fs.readFileSync('public/branch-labels.js','utf8'),context);vm.runInContext(fs.readFileSync('public/branch-brief.js','utf8'),context);
 const core=context.BranchBriefCore;
 const row=(brand='Kabab Fareej',branch='Ajman',extra={})=>({identity:'TB_AE;123',brand,branch,name:brand+' — '+branch,eligible:true,current:{sales:800,orders:20},previous:{sales:1000,orders:25},...extra});
 const report=(rows:any[])=>({platforms:[{platform:'talabat',state:'SUCCESS',rows}]});

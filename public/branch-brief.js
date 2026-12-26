@@ -2,7 +2,7 @@
 (() => {
  const number=v=>typeof v==='number'&&Number.isFinite(v)?v:null;
  const normalize=v=>String(v??'').toLowerCase().normalize('NFKC').replace(/[يى]/g,'ی').replace(/ك/g,'ک').replace(/[^\p{L}\p{N}]+/gu,' ').trim();
- const aliases=[['کباب الفریج','kabab fareej'],['کباب فریج','kabab fareej'],['اف ار بی شاورما','frb shawarma'],['اف آر بی شاورما','frb shawarma'],['اف ار بی کباب','frb kabab'],['اف آر بی کباب','frb kabab'],['تازه بمبی','taazaa mumbai'],['تازه بمبئی','taazaa mumbai'],['کباب شام','kabab al sham'],['لیخ','leekh'],['مروارید','morwarid'],['تنورنا','tanoorna ghyr'],['عجمان','ajman'],['هوشی','hoshi'],['برشا','barsha'],['القصیص','al qusais'],['قصیص','al qusais'],['ابوظبی','abudhabi'],['فجیره','fujairah'],['الورقا','al warqa'],['الورقاء','al warqa'],['الوصل','al wasl'],['الجیمی','al jimi'],['مردف','mirdif'],['راس الخیمه','rak'],['رأس الخیمه','rak'],['المطینه','muteena'],['الطوار','al twar']];
+ const aliases=[['کباب الفریج','kabab fareej'],['کباب فریج','kabab fareej'],['اف ار بی شاورما','frb shawarma'],['اف آر بی شاورما','frb shawarma'],['اف ار بی کباب','frb kabab'],['اف آر بی کباب','frb kabab'],['تازه بمبی','taazaa mumbai'],['تازه بمبئی','taazaa mumbai'],['کباب شام','kabab al sham'],['کباب محلی','kabab mahaleey'],['لیخ','leekh'],['مروارید','morwarid'],['تنورنا','tanoorna ghyr'],['عجمان','ajman'],['هوشی','hoshi'],['برشا','barsha'],['القصیص','al qusais'],['قصیص','al qusais'],['ابوظبی','abudhabi'],['فجیره','fujairah'],['الورقا','al warqa'],['الورقاء','al warqa'],['الوصل','al wasl'],['الجیمی','al jimi'],['مردف','mirdif'],['راس الخیمه','rak'],['رأس الخیمه','rak'],['المطینه','muteena'],['الطوار','al twar']];
  function queryText(value){let text=' '+normalize(value)+' ';for(const [from,to]of aliases)text=text.split(' '+normalize(from)+' ').join(' '+to+' ');return normalize(text);}
  const identity=(brand,branch)=>normalize(brand)+'|'+normalize(branch);
  function coverageLabel(row,groups,ratings){
@@ -10,12 +10,12 @@
   if(linked)return linked;
   const rating=ratings?.ratings?.find(r=>r.platform===row.platform&&r.storeIdentityKey===row.identity);
   if(rating&&typeof storeIdentity==='function')return storeIdentity(rating);
-  return typeof storeIdentity==='function'?storeIdentity({storeName:row.storeName||row.brand+' — '+row.branch}):{brand:row.brand,branch:row.branch};
+  return typeof storeIdentity==='function'?storeIdentity({storeName:row.storeName||row.brand+' — '+row.branch,platform:row.platform,storeIdentityKey:row.identity,period:BranchLabels.today()}):{brand:row.brand,branch:row.branch};
  }
  function catalog(data,ratings){
   const groups=new Map();
   for(const p of data?.platforms||[])for(const r of p.rows||[]){
-   const label=typeof storeIdentity==='function'?storeIdentity({storeName:r.name}):{brand:r.brand,branch:r.branch};
+   const label=typeof storeIdentity==='function'?storeIdentity({storeName:r.name,platform:p.platform,storeIdentityKey:r.identity,period:r.period??p.period}):{brand:r.brand,branch:r.branch};
    const brand=label.brand,branch=label.branch;if(!brand||!branch||brand==='Other')continue;
    const id=identity(brand,branch);if(!groups.has(id))groups.set(id,{id,brand,branch,name:brand+' — '+branch,entries:[]});
    groups.get(id).entries.push({platform:p.platform,state:p.state,observedAt:p.observedAt,row:{...r,brand,branch,displayName:brand+' — '+branch}});
@@ -66,7 +66,7 @@
   return {...entry,valid,reason:duplicate?'SOURCE_AMBIGUOUS':r.reason,change:valid?c-p:null,percent:valid&&p>0?(c-p)/p*100:null,small:valid&&Math.min(co,po)<20};
  }
  function ratingsFor(response,group){return (response?.ratings||[]).filter(row=>{if(typeof storeIdentity!=='function')return false;const label=storeIdentity(row);return identity(label.brand,label.branch)===group.id;});}
- const brandOrder=['Kabab Fareej','FRB Shawarma','FRB Kabab','Taazaa Mumbai','Kabab Al Sham','Leekh','Morwarid','Tanoorna Ghyr'];
+ const brandOrder=['Kabab Fareej','FRB Shawarma','FRB Kabab','Taazaa Mumbai','Kabab Al Sham','Leekh','Morwarid','Tanoorna Ghyr','Kabab Mahaleey'];
  function brands(groups){return [...new Set(groups.map(g=>g.brand))].sort((a,b)=>(brandOrder.includes(a)?brandOrder.indexOf(a):99)-(brandOrder.includes(b)?brandOrder.indexOf(b):99)||a.localeCompare(b));}
  function branches(groups,brand){return groups.filter(g=>g.brand===brand).sort((a,b)=>a.branch.localeCompare(b.branch));}
  const core={catalog,find,assess,queryText,ratingsFor,brands,branches,emergencySelection};globalThis.BranchBriefCore=core;

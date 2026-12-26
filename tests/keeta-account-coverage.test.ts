@@ -147,7 +147,7 @@ function page(snapshot:any){
  const main={...element};
  const context:any=vm.createContext({Intl,main,state:{tab:'keeta-performance'},document:{getElementById:()=>null,querySelector:()=>null,querySelectorAll:()=>[]},
   escapeHtml:(value:string)=>value.replace(/</g,'&lt;'),storeIdentity:(row:any)=>({displayName:row.storeName}),formatTime:String,ago:()=>'saved',setTimeout:()=>0,clearTimeout:()=>{},data:{state:'SUCCESS',snapshot}});
- vm.runInContext(fs.readFileSync(new URL('../public/keeta-performance.js',import.meta.url),'utf8'),context);
+ vm.runInContext(fs.readFileSync(new URL('../public/branch-labels.js',import.meta.url),'utf8'),context);vm.runInContext(fs.readFileSync(new URL('../public/keeta-performance.js',import.meta.url),'utf8'),context);
  vm.runInContext('kpPeriodListeners=()=>{};keetaPerformanceState.cache=data',context);
  try{vm.runInContext('paintKeetaPerformance()',context);}catch(error){if(!main.innerHTML)throw error;}
  return main.innerHTML;

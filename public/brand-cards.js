@@ -2,8 +2,9 @@
 (() => {
  const assets={'kabab fareej':'kabab-fareej','kabab al fareej':'kabab-fareej','frb kabab':'frb-kabab','frb shawarma':'frb-shawarma','kabab al sham':'kabab-al-sham','morwarid':'morwarid','marwareed':'morwarid','taazaa mumbai':'taazaa-mumbai','taazaa':'taazaa-mumbai','leekh':'leekh','tanoorna ghyr':'tanoorna-ghyr'};
  const key=value=>String(value).toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
- const priority=['kabab-fareej','frb-shawarma','frb-kabab','taazaa-mumbai','kabab-al-sham','leekh','morwarid','tanoorna-ghyr'];
- const rank=option=>!option.value?-1:(priority.indexOf(assets[key(option.value||option.textContent)])<0?priority.length:priority.indexOf(assets[key(option.value||option.textContent)]));
+ const priority=['kabab-fareej','frb-shawarma','frb-kabab','taazaa-mumbai','kabab-al-sham','leekh','morwarid','tanoorna-ghyr','kabab-mahaleey'];
+ // A brand without a supplied logo keeps its place in the order and shows its initials.
+ const rank=option=>{if(!option.value)return -1;const name=key(option.value),index=priority.indexOf(assets[name]||name.replaceAll(' ','-'));return index<0?priority.length:index;};
  const asset=value=>assets[key(value)]?'/brands/'+assets[key(value)]+'.webp':null;
  const match=value=>{const text=key(value),name=Object.keys(assets).sort((a,b)=>b.length-a.length).find(name=>text===name||text.startsWith(name+' '));return name?asset(name):null;};
  const ids=['brandFilter','performanceBrand','growthBrand','npBrand','doBrand','branchBrand','actionBrand','recentBrand','kpAccount'];

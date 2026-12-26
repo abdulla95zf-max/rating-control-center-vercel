@@ -19,7 +19,7 @@ async function grReviewEvidence(row){
  document.getElementById('growthOpenReviews').onclick=()=>{reviewsState.from=row.period.from;reviewsState.to=row.period.to;reviewsState.store=row.identity;reviewsState.stars='1,2';reviewsState.offset=0;reviewsState.cache=null;state.tab='talabat-reviews';detailPanel.classList.remove('open');detailPanel.setAttribute('aria-hidden','true');history.replaceState(null,'','#talabat-reviews');renderCurrent();};
  }catch{if(request!==detailRequest||document.getElementById('growthReviewEvidence')!==target)return;target.innerHTML='<h3>Separate review check</h3><p>Review evidence could not be loaded. Quality remains unassessed; the sales comparison above is unchanged.</p>';}
 }
-function grRows(platform){return (platform?.rows||[]).map(row=>({...row,...storeIdentity({storeName:row.name})}));}
+function grRows(platform){return (platform?.rows||[]).map(row=>({...row,...storeIdentity({storeName:row.name,platform:platform.platform,storeIdentityKey:row.identity,period:row.period})}));}
 function grSummary(rows){const eligible=rows.filter(r=>r.eligible),declines=eligible.filter(r=>r.delta<0),loss=declines.reduce((n,r)=>n-r.delta,0);return {eligible,declines,loss,current:eligible.reduce((n,r)=>n+r.current.sales,0),previous:eligible.reduce((n,r)=>n+r.previous.sales,0),excluded:rows.length-eligible.length};}
 function grSort(rows,sort){return [...rows].sort((a,b)=>sort==='name'?a.displayName.localeCompare(b.displayName):sort==='percent'?(a.deltaPercent??Infinity)-(b.deltaPercent??Infinity):sort==='orders'?(a.ordersDelta??Infinity)-(b.ordersDelta??Infinity):a.delta-b.delta||a.identity.localeCompare(b.identity));}
 globalThis.GrowthCore={summary:grSummary,sort:grSort};
@@ -45,7 +45,7 @@ function openGrowthDetail(row,platform){++detailRequest;selectedStore=row.identi
 function grOpenSource(row,platform){
  const p=row.period;
  if(platform==='talabat'){performanceState.period='daily';performanceState.date=p.to;performanceState.brand='';performanceState.branch=row.identity.split(';')[1];performanceState.search='';performanceState.view='sales';performanceState.cache=null;}
- if(platform==='keeta'){keetaPerformanceState.period='custom';keetaPerformanceState.from=p.from;keetaPerformanceState.to=p.to;keetaPerformanceState.customerShop=row.identity.split(';')[1];keetaPerformanceState.itemShop=row.identity.split(';')[1];keetaPerformanceState.view='operations';keetaPerformanceState.operationSearch=row.branch;keetaPerformanceState.cache=null;}
+ if(platform==='keeta'){keetaPerformanceState.period='custom';keetaPerformanceState.from=p.from;keetaPerformanceState.to=p.to;keetaPerformanceState.customerShop=row.identity.split(';')[1];keetaPerformanceState.itemShop=row.identity.split(';')[1];keetaPerformanceState.view='operations';keetaPerformanceState.operationSearch=BranchLabels.store('keeta',row.identity,{from:p.from,to:p.to})??row.branch;keetaPerformanceState.cache=null;}
  if(platform==='noon'){noonPerformanceState.preset='custom';noonPerformanceState.period={startDate:p.from,endDate:p.to};noonPerformanceState.brand=row.brand;noonPerformanceState.branch=row.branch;noonPerformanceState.view='sales';noonPerformanceState.cache=null;}
  state.tab=platform==='talabat'?'performance':platform+'-performance';detailPanel.classList.remove('open');detailPanel.setAttribute('aria-hidden','true');for(const b of tabs.querySelectorAll('[data-tab]'))b.classList.toggle('active',b.dataset.tab===platform);history.replaceState(null,'','#'+state.tab);renderCurrent();
 }
