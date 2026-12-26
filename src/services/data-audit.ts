@@ -1,6 +1,7 @@
 import {authDatabase,canAccess,type AuthUser} from '../auth.ts';
 import {hasFeature,performanceFeature} from '../feature-access.ts';
 import {fetchGrowth} from './growth.ts';
+import {branchLabels} from './branch-display.ts';
 import {emergencyRoster,emergencySourceTypes,type EmergencyDatabase} from './order-emergency-reader.ts';
 import {validEmergencySnapshot,validDay,type DailyAudit} from './order-emergency-policy.ts';
 
@@ -34,7 +35,7 @@ export async function readDataAudit(user:AuthUser,env:NodeJS.ProcessEnv=process.
   // Account identity is projected separately from private incident state; never join by display name.
   const totals=reconciliation==='READY'?periods.map((p:any)=>{const day=audit!.weeks.find(w=>w.from===p.from&&w.to===p.to)!;return {from:p.from,to:p.to,dailyOrders:day.orders,reportOrders:p.values.orders,dailySales:day.sales,reportSales:p.values.sales,ordersDifference:amount(p.values.orders)?day.orders!-p.values.orders:null,salesDifference:amount(p.values.sales)?day.sales!-p.values.sales:null};}):[];
   const mismatch=totals.some((p:any)=>p.ordersDifference!==null&&p.ordersDifference!==0||p.salesDifference!==null&&Math.abs(p.salesDifference)>0.01);
-  return {key,platform,brand:r.brand,name:r.display_name,audit:stale?null:audit,emergencyState:!hasFeature(user,'overview.emergencies')?'NOT_PERMITTED':stale?'UNKNOWN':row?.state||'UNKNOWN',emergencyReason:!hasFeature(user,'overview.emergencies')?null:stale?'MONITOR_NOT_CURRENT':row?.reason||null,comparisonEligible:report?.eligible===true,comparisonReason:report?.reason||source?.errorCode||null,reconciliation:mismatch?'DIFFERENCE':reconciliation,totals};
+  return {key,platform,brand:r.brand,name:branchLabels.source(r.display_name,platform,r.source_id,audit&&!stale?{from:audit.from,to:audit.to}:snapshot.expectedDate),audit:stale?null:audit,emergencyState:!hasFeature(user,'overview.emergencies')?'NOT_PERMITTED':stale?'UNKNOWN':row?.state||'UNKNOWN',emergencyReason:!hasFeature(user,'overview.emergencies')?null:stale?'MONITOR_NOT_CURRENT':row?.reason||null,comparisonEligible:report?.eligible===true,comparisonReason:report?.reason||source?.errorCode||null,reconciliation:mismatch?'DIFFERENCE':reconciliation,totals};
  });
  return {state:stale?'STALE':'READY',checkedAt:snapshot.checkedAt,expectedDate:snapshot.expectedDate,rows};
 }

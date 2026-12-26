@@ -120,7 +120,7 @@ test('Keeta page shows missing customer data and unavailable account coverage fo
   const main={innerHTML:''};
   const context:any=vm.createContext({Intl,main,state:{tab:'keeta-performance'},document:{getElementById:()=>null},escapeHtml:String,storeIdentity:(row:any)=>({displayName:row.storeName}),formatTime:String,ago:()=>'saved',setTimeout:()=>0,clearTimeout:()=>{},
    data:{state:'SUCCESS',snapshot:{periodFrom:day(-6),periodTo:day(0),observedAt:null,shops:[{shopId:'1',shopName:'One'}],customers:{byShop},items:[],brandScopeAvailable:false,coverage:{scope:'VISIBLE_BRANCHES',branches:1}}}});
-  vm.runInContext(fs.readFileSync(new URL('../public/keeta-performance.js',import.meta.url),'utf8'),context);
+  vm.runInContext(fs.readFileSync(new URL('../public/branch-labels.js',import.meta.url),'utf8'),context);vm.runInContext(fs.readFileSync(new URL('../public/keeta-performance.js',import.meta.url),'utf8'),context);
   vm.runInContext('kpPeriodListeners=()=>{};keetaPerformanceState.cache=data',context);
   try{vm.runInContext('paintKeetaPerformance()',context);}catch(error){if(!main.innerHTML)throw error;}
   return main.innerHTML;

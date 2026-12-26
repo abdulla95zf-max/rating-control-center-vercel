@@ -1,5 +1,6 @@
 import {authDatabase,canAccess,type AuthUser} from '../auth.ts';
 import {hasFeature,performanceFeature} from '../feature-access.ts';
+import {branchLabels} from './branch-display.ts';
 import {revisionProjection} from './report-revision-projection.ts';
 import {growthNumber,talabatZeroOrderDay} from './growth.ts';
 import {emergencyHistoryDays,calendarDay,dubaiDay,evaluateEmergencySnapshot,validEmergencySnapshot,type EmergencyPlatform,type EmergencySnapshot,type OrderSeries} from './order-emergency-policy.ts';
@@ -138,7 +139,7 @@ export async function readEmergencySeries(db:EmergencyDatabase,now:Date,env:Node
    const lineage=lineages.length===1?String(lineages[0]):'',asOf=history.length?history.map(x=>x.anchor).sort().at(-1):null;
    // Multiple account/source identities may not be combined, even when display names match.
    const failure=error||(lineages.length>1?'SOURCE_AMBIGUOUS':undefined);
-   series.push({key:platform+':'+r.source_id,platform,sourceId:r.source_id,branchId:r.id,brand:r.brand,name:r.display_name,lineage,loadedFrom:from,asOf,points:history.map(x=>{
+   series.push({key:platform+':'+r.source_id,platform,sourceId:r.source_id,branchId:r.id,brand:r.brand,name:branchLabels.source(r.display_name,platform,r.source_id,asOf??to),lineage,loadedFrom:from,asOf,points:history.map(x=>{
     const zero=platform==='talabat'&&talabatZeroOrderDay({...x,store_id:x.source_id,report_date:x.date});
     const orders=zero?0:growthNumber(x.orders),sales=zero?0:growthNumber(x.sales);
     return {date:x.date,orders,sales,complete:x.complete===true&&!(orders===0&&sales!==null&&sales>0),observedAt:x.observed_at instanceof Date?x.observed_at.toISOString():String(x.observed_at),revision:String(x.revision),context:emergencyContext(platform,x.context)};
@@ -181,7 +182,7 @@ export async function readScopedEmergencies(user:AuthUser,db:EmergencyDatabase=a
  // Only platforms this user is allowed to see; no failure codes leave the server.
  const visible=new Set(roster.map(r=>emergencySourceTypes[r.source_type]));
  const degraded=platforms.filter(p=>visible.has(p)&&snapshot.sourceErrors[p]==='DAILY_EVIDENCE_READ_FAILED').map(p=>({platform:p,lastAttemptAt:snapshot.reads?.[p]?.attemptedAt??snapshot.checkedAt,lastSuccessAt:snapshot.reads?.[p]?.lastSuccessAt??null}));
- const rows=snapshot.rows.flatMap(r=>{const active=allowed.get(r.key),diagnosis=publicEmergencyDiagnosis(r.diagnosis);return !active||active.id!==r.branchId?[]:[{key:r.key,branchKey:active.canonical_key,platform:r.platform,brand:active.brand,name:active.display_name,state:stale?'UNKNOWN':r.state,reason:stale?'MONITOR_NOT_CURRENT':r.reason,asOf:r.asOf,expectedDate:r.expectedDate,currentOrders:r.currentOrders,baselineAverage:r.baselineAverage,baselineFrom:r.baselineFrom,baselineTo:r.baselineTo,dropPercent:r.dropPercent,startDate:r.startDate,lastConfirmed:r.lastConfirmed,consecutiveDays:r.consecutiveDays,zeroDays:r.zeroDays,lagDays:r.lagDays,...(!stale&&r.state==='EMERGENCY'&&diagnosis&&diagnosis.date===r.asOf&&diagnosis.baselineFrom===r.baselineFrom&&diagnosis.baselineTo===r.baselineTo?{diagnosis}:{})}];});
+ const rows=snapshot.rows.flatMap(r=>{const active=allowed.get(r.key),diagnosis=publicEmergencyDiagnosis(r.diagnosis);return !active||active.id!==r.branchId?[]:[{key:r.key,branchKey:active.canonical_key,platform:r.platform,brand:active.brand,name:branchLabels.source(active.display_name,r.platform,active.source_id,{from:r.baselineFrom??r.asOf??snapshot.expectedDate,to:r.asOf??snapshot.expectedDate}),state:stale?'UNKNOWN':r.state,reason:stale?'MONITOR_NOT_CURRENT':r.reason,asOf:r.asOf,expectedDate:r.expectedDate,currentOrders:r.currentOrders,baselineAverage:r.baselineAverage,baselineFrom:r.baselineFrom,baselineTo:r.baselineTo,dropPercent:r.dropPercent,startDate:r.startDate,lastConfirmed:r.lastConfirmed,consecutiveDays:r.consecutiveDays,zeroDays:r.zeroDays,lagDays:r.lagDays,...(!stale&&r.state==='EMERGENCY'&&diagnosis&&diagnosis.date===r.asOf&&diagnosis.baselineFrom===r.baselineFrom&&diagnosis.baselineTo===r.baselineTo?{diagnosis}:{})}];});
  return {state:'READY',checkedAt:snapshot.checkedAt,expectedDate:snapshot.expectedDate,rows,degraded,...(user.isOwner?{telegramNeedsReview:result.rows[0]?.delivery_uncertain==='true'}:{})};
 }
 
