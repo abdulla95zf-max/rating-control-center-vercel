@@ -1,8 +1,8 @@
-import {authDatabase,canAccess,type AuthUser} from '../auth.ts';
-import {hasFeature,performanceFeature} from '../feature-access.ts';
+import {authDatabase,type AuthUser} from '../auth.ts';
+import {hasFeature} from '../feature-access.ts';
 import {fetchGrowth} from './growth.ts';
 import {branchLabels} from './branch-display.ts';
-import {emergencyRoster,emergencySourceTypes,type EmergencyDatabase} from './order-emergency-reader.ts';
+import {authorizedEmergencyRoster,emergencySourceTypes,type EmergencyDatabase} from './order-emergency-reader.ts';
 import {validEmergencySnapshot,validDay,type DailyAudit} from './order-emergency-policy.ts';
 
 const amount=(v:unknown)=>typeof v==='number'&&Number.isFinite(v)&&v>=0;
@@ -15,7 +15,7 @@ function projectAudit(a:any):DailyAudit|null{
 export async function readDataAudit(user:AuthUser,env:NodeJS.ProcessEnv=process.env,fetcher:typeof fetch=fetch,deps:{db?:EmergencyDatabase;now?:Date;growth?:typeof fetchGrowth}={}){
  if(!hasFeature(user,'overview.confidence'))throw Error('AUDIT_FORBIDDEN');
  const db=deps.db||authDatabase(),now=deps.now||new Date();
- const roster=(await emergencyRoster(db)).filter(r=>hasFeature(user,performanceFeature(emergencySourceTypes[r.source_type]))&&canAccess(user,r.brand,r.canonical_key));
+ const roster=await authorizedEmergencyRoster(user,db);
  if(!roster.length)return {state:'READY',checkedAt:null,expectedDate:null,rows:[]};
  const saved=await db.query({text:"SELECT payload->'orderEmergencies' AS snapshot,payload->>'emergencyError' AS monitor_error FROM dashboard_collector_watchdog WHERE id=1",query_timeout:4000});
  const snapshot=saved.rows[0]?.snapshot;

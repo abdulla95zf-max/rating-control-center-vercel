@@ -71,6 +71,10 @@ export async function emergencyRoster(db:EmergencyDatabase){
  const r=await db.query({text:`SELECT s.source_type,s.source_id,b.id,b.canonical_key,b.brand,b.display_name FROM dashboard_branch_sources s JOIN dashboard_branches b ON b.id=s.branch_id WHERE b.active=true AND s.source_type=ANY($1::text[]) ORDER BY s.source_type,s.source_id LIMIT 501`,values:[Object.keys(emergencySourceTypes)],query_timeout:4000});
  if(r.rows.length>500)throw Error('EMERGENCY_SCOPE_TOO_LARGE');return r.rows as Roster[];
 }
+/** Active sources this user may see. A branch scope holds the record ID (user form) or the canonical key (older accounts). */
+export async function authorizedEmergencyRoster(user:AuthUser,db:EmergencyDatabase){
+ return (await emergencyRoster(db)).filter(r=>hasFeature(user,performanceFeature(emergencySourceTypes[r.source_type]))&&(canAccess(user,r.brand,r.id)||canAccess(user,r.brand,r.canonical_key)));
+}
 const queries:Record<EmergencyPlatform,string>={
  talabat:`WITH anchors AS (SELECT source_key,max(report_date)::text AS anchor FROM public.performance_report_current WHERE report_date<=$1::date GROUP BY source_key)
  SELECT r.store_id AS source_id,c.source_key AS lineage,a.anchor,c.report_date::text AS date,v.received_at AS observed_at,c.revision_id::text AS revision,(r.present OR resolved.values IS NOT NULL) AS complete,resolved.values->>'Successful Orders' AS orders,resolved.values->>'Gross Sales' AS sales,zero_resolved.values AS metrics,CASE WHEN zero_resolved.values IS NOT NULL THEN r.source_values ELSE NULL END AS raw_metrics,r.present AS raw_present,NULL AS context
@@ -173,7 +177,7 @@ export async function scanOrderEmergencies(previous:EmergencySnapshot|undefined,
 /** Scope persisted evidence against the CURRENT roster and grants on EVERY request. */
 export async function readScopedEmergencies(user:AuthUser,db:EmergencyDatabase=authDatabase(),now=new Date()){
  if(!hasFeature(user,'overview.emergencies'))throw Error('EMERGENCY_FORBIDDEN');
- const roster=(await emergencyRoster(db)).filter(r=>hasFeature(user,performanceFeature(emergencySourceTypes[r.source_type]))&&canAccess(user,r.brand,r.canonical_key));
+ const roster=await authorizedEmergencyRoster(user,db);
  const result=await db.query({text:"SELECT payload->'orderEmergencies' AS snapshot,payload->>'emergencyError' AS monitor_error,payload->>'emergencyDeliveryUncertain' AS delivery_uncertain FROM dashboard_collector_watchdog WHERE id=1",query_timeout:4000});
  const snapshot=result.rows[0]?.snapshot;if(!validEmergencySnapshot(snapshot))return {state:'PENDING',checkedAt:null,expectedDate:null,rows:[]};
  const allowed=new Map(roster.map(r=>[emergencySourceTypes[r.source_type]+':'+r.source_id,r]));
