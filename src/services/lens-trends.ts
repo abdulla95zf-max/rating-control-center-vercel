@@ -1,7 +1,9 @@
 import {growthNumber,validGrowthPeriod} from './growth.ts';
 import {reportRead,reportKey} from './report-read-cache.ts';
 import {canonicalHeaderSql} from './report-headers.ts';
-import {noonObservationReason} from './noon-observation.ts';
+import {readNewest,resolveSelected,selectSnapshots,type Query} from './noon-sales-selection.ts';
+import {noonRoster} from './noon-sales-report.ts';
+import type {Resolved} from './noon-sales-rules.ts';
 
 const day=(d:string,n:number)=>new Date(Date.parse(d+'T00:00:00Z')+n*86400000).toISOString().slice(0,10);
 export function trendWindows(to:string){return [3,2,1,0].map(i=>({from:day(to,-i*7-6),to:day(to,-i*7)}));}
@@ -43,17 +45,47 @@ async function talabatOlderWeeks(p:any,db:any){
   })}}))};
  }catch{return {...p,rows:p.rows.map((r:any)=>({...r,trend:{...r.trend,state:'ERROR',reason:'HISTORY_READ_FAILED'}}))};}
 }
+/** A week with one unavailable metric keeps the other, and is never treated as complete. */
+function noonPoint(w:{from:string;to:string},result:Resolved,key:string){
+ const sales=result.revenue.byOutlet?.[key]??null,orders=result.orders.byOutlet?.[key]??null;
+ const meta={observedAt:result.observedAt??null,source:result.source,revision:result.snapshotIds?.join(',')||null,account:null};
+ if(sales!==null&&orders!==null)return trendPoint(w,sales,orders,meta);
+ return {...w,sales,orders,basket:null,complete:false,lowSample:orders!==null&&orders<20,...meta,reason:'METRICS_MISSING'};
+}
+/** Noon weeks follow the same source rules as the Noon page. Only weeks that have a saved weekly report are resolved. */
+async function noonWeeks(p:any,db:any,now:number){
+ const windows=trendWindows(p.period.to);
+ if(p.rows.length>500)return p;
+ try{
+  // All 22 outlets are resolved and cached; rows outside the caller's scope are never attached.
+  const weeks=await reportRead(db,reportKey('lens-noon-weeks-v2',windows),async()=>{
+   const query:Query=async(text,values)=>(await db.query({text,values,query_timeout:5000})).rows;
+   const newest=await readNewest(query,windows.map(w=>[w.from,w.to]),now);
+   const present=windows.filter(w=>newest.some(x=>x.from===w.from&&x.to===w.to));
+   if(!present.length)return [];
+   const periods=present.map(w=>[w.from,w.to] as [string,string]);
+   // Chart points were projected for all four windows, which covers every present one.
+   const selection=await selectSnapshots(query,periods,noonRoster,now,{newest});
+   return present.map(w=>({...w,result:resolveSelected(selection,w.from,w.to,noonRoster,now)}));
+  },300_000);
+  return {...p,rows:p.rows.map((r:any)=>({...r,trend:{state:'SUCCESS',weeks:windows.map(w=>{
+   const found=weeks.find(x=>x.from===w.from&&x.to===w.to);
+   return found?noonPoint(w,found.result,r.identity.slice('NOON;'.length)):comparisonPoint(w,r,p)||trendPoint(w,null,null,{reason:'REPORT_MISSING'});
+  })}}))};
+ }catch{return {...p,rows:p.rows.map((r:any)=>({...r,trend:{state:'ERROR',weeks:windows.map(w=>comparisonPoint(w,r,p)||trendPoint(w,null,null,{reason:'HISTORY_READ_FAILED'})),reason:'HISTORY_READ_FAILED'}}))};}
+}
 /** Attach only source-matched historical weeks to already authorized Growth rows. */
-export async function attachSnapshotTrends(data:any,db:any){
+export async function attachSnapshotTrends(data:any,db:any,now=Date.now()){
  const platforms=await Promise.all(data.platforms.map(async(p:any)=>{
   if(p.platform==='talabat'&&p.state==='SUCCESS'&&p.period&&validGrowthPeriod(p.period)&&p.rows.length)return talabatOlderWeeks(p,db);
-  if(!['keeta','noon'].includes(p.platform)||p.state!=='SUCCESS'||!p.rows.length||!p.period||!validGrowthPeriod(p.period))return p;
+  if(p.platform==='noon'&&p.state==='SUCCESS'&&p.rows.length&&p.period&&validGrowthPeriod(p.period))return noonWeeks(p,db,now);
+  if(p.platform!=='keeta'||p.state!=='SUCCESS'||!p.rows.length||!p.period||!validGrowthPeriod(p.period))return p;
   const windows=trendWindows(p.period.to),ids=p.rows.map((r:any)=>r.identity);
   if(ids.length>500)return p;
   try{
    const rows=await reportRead(db,reportKey('lens-trend-v1',p.platform,ids,windows),async()=>{
     // Project metrics in SQL: no whole payload, customer or item aggregates cross the wire.
-    const text=p.platform==='keeta'?`WITH latest AS (
+    const text=`WITH latest AS (
      SELECT DISTINCT ON (coalesce(to_jsonb(s)->>'account_key','kabab-fareej'),period_from,period_to)
       period_from,period_to,observed_at,run_id,coalesce(to_jsonb(s)->>'account_key','kabab-fareej') AS account_key,payload
      FROM keeta_performance_snapshots s WHERE period_to=ANY($1::date[]) AND period_to-period_from=6
@@ -61,16 +93,7 @@ export async function attachSnapshotTrends(data:any,db:any){
      SELECT period_from::text AS "from",period_to::text AS "to",observed_at::text AS "observedAt",run_id::text AS revision,account_key AS account,
       'KEETA;'||(shop->>'shopId') AS identity,shop->'business'->>'shop_income' AS sales,CASE WHEN shop->'orderCard'->>'version'='1' AND shop->'orderCard'->>'state' IN ('BLANK_CARD','FETCH_FAILED','UNKNOWN') AND shop->'business'->>'shop_valid_order_num'='0' THEN NULL ELSE shop->'business'->>'shop_valid_order_num' END AS orders
      FROM latest CROSS JOIN LATERAL jsonb_array_elements(payload->'shops') shop
-     WHERE 'KEETA;'||(shop->>'shopId')=ANY($2::text[]) AND payload->>'periodFrom'=period_from::text AND payload->>'periodTo'=period_to::text LIMIT 2001`:
-    `WITH latest AS (SELECT DISTINCT ON (period_from,period_to) * FROM noon_performance_snapshots
-      WHERE period_to=ANY($1::date[]) AND period_to-period_from=6 ORDER BY period_from,period_to,observed_at DESC,created_at DESC,id DESC)
-     SELECT period_from::text AS "from",period_to::text AS "to",observed_at::text AS "observedAt",payload->>'observedAt' AS "capturedAt",id::text AS revision,
-      'NOON;'||(report->>'restaurantId')||';'||(report->>'outletCode') AS identity,
-      report->'dashboard'->'salesInsights'->'mainInsights'->>'revenue' AS sales,
-      report->'dashboard'->'salesInsights'->'mainInsights'->>'ordersCount' AS orders
-     FROM latest CROSS JOIN LATERAL jsonb_array_elements(payload->'reports') report
-     WHERE report->>'scope'='STORE' AND 'NOON;'||(report->>'restaurantId')||';'||(report->>'outletCode')=ANY($2::text[])
-      AND report->'dashboard'->>'startDate'=period_from::text AND report->'dashboard'->>'endDate'=period_to::text LIMIT 2001`;
+     WHERE 'KEETA;'||(shop->>'shopId')=ANY($2::text[]) AND payload->>'periodFrom'=period_from::text AND payload->>'periodTo'=period_to::text LIMIT 2001`;
     const result=await db.query({text,values:[windows.map(w=>w.to),ids],query_timeout:5000});
     if(result.rows.length>2000)throw Error('TREND_TOO_LARGE');return result.rows;
    },300_000);
@@ -78,8 +101,6 @@ export async function attachSnapshotTrends(data:any,db:any){
     const matches=rows.filter((x:any)=>x.identity===r.identity&&x.from===w.from&&x.to===w.to);
     if(matches.length!==1)return !matches.length&&comparisonPoint(w,r,p)||trendPoint(w,null,null,{reason:matches.length?'SOURCE_AMBIGUOUS':'REPORT_MISSING'});
     const x=matches[0];if(p.platform==='keeta'&&r.accountKey&&r.accountKey!==x.account)return trendPoint(w,null,null,{reason:'SOURCE_AMBIGUOUS'});
-    const timing=p.platform==='noon'?noonObservationReason(x.capturedAt,x.to):null;
-    if(timing)return trendPoint(w,null,null,{reason:timing,observedAt:x.observedAt,revision:x.revision});
     return trendPoint(w,x.sales,x.orders,{observedAt:x.observedAt,revision:x.revision,account:x.account??null});
    })}}))};
   }catch{return {...p,rows:p.rows.map((r:any)=>({...r,trend:{state:'ERROR',weeks:windows.map(w=>comparisonPoint(w,r,p)||trendPoint(w,null,null,{reason:'HISTORY_READ_FAILED'})),reason:'HISTORY_READ_FAILED'}}))};}
