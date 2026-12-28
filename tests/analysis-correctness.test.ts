@@ -28,8 +28,13 @@ test('ratings retain source precision and Recent Changes keeps small real and th
  vm.runInContext(source.slice(source.indexOf('function buildRecentChanges('),source.indexOf('function renderRecentChanges(')),c);
  assert.equal(vm.runInContext('formatRating(4.39)',c),'4.39');assert.equal(vm.runInContext('formatRating(4.4)',c),'4.4');assert.equal(vm.runInContext('formatRating(4)',c),'4.0');assert.equal(vm.runInContext('formatRating(4.3999)',c),'4.3999');assert.equal(vm.runInContext('formatRatingChange(4.4-4.39)',c),'0.01');
  c.groups=[{key:'x',displayName:'Test',brand:'Test',rows:[{platform:'deliveroo',rating:4.4,previousRating:4.39,previousTimestamp:'2026-11-18T00:00:00Z',timestamp:'2026-11-19T00:00:00Z'}]}];let result=vm.runInContext('buildRecentChanges(groups)',c);assert.equal(result[0].type,'improved');assert.ok(result[0].ratingDelta>0);
- c.groups[0].rows[0].rating=4.099;c.groups[0].rows[0].previousRating=4.1;result=vm.runInContext('buildRecentChanges(groups)',c);assert.equal(result[0].type,'drops');assert.equal(result[0].label,'New critical');
+ c.groups[0].rows[0].rating=4.099;c.groups[0].rows[0].previousRating=4.1;result=vm.runInContext('buildRecentChanges(groups)',c);assert.equal(result[0].type,'drops');assert.equal(result[0].label,'Dropped below 4.1');
  c.groups[0].rows[0].previousRating=4.099;assert.equal(vm.runInContext('buildRecentChanges(groups).length',c),0);
+ // Action-threshold labels use the source value: 4.06 would round to 4.1 but is still below it, and no label calls it critical.
+ const label=(previousRating:number,rating:number)=>{Object.assign(c.groups[0].rows[0],{previousRating,rating});return vm.runInContext('buildRecentChanges(groups)[0].label',c);};
+ assert.equal(vm.runInContext('formatRating(4.06)',c),'4.06');
+ assert.equal(label(4.1,4.06),'Dropped below 4.1');assert.equal(label(4.2,4.1),'Rating drop');assert.equal(label(4.06,4.0),'Rating drop');
+ assert.equal(label(4.0,4.06),'Improved · still below 4.1');assert.equal(label(4.06,4.1),'Back to 4.1 or higher');assert.equal(label(4.1,4.2),'Rating improved');
 });
 test('rating history tooltip retains source precision while axis ticks remain concise',()=>{
  const source=fs.readFileSync('public/app.js','utf8'),texts:string[]=[],ctx=new Proxy({fillText:(s:string)=>texts.push(s),measureText:()=>({width:50})},{get:(target:any,key)=>key in target?target[key]:()=>{}}),canvas={getBoundingClientRect:()=>({width:400,height:220,left:0}),getContext:()=>ctx,_hoverIndex:0};
