@@ -205,3 +205,16 @@ test('every surface keeps the Noon and Fujairah sources which the owner kept',()
  for(const [platform,id] of [['noon','NOON;R1;FRBKBBS0X9'],['keeta','KEETA;1644329430'],['keeta','1644329430']])assert.equal(branchLabels.operating(platform!,id),null);
  assert.equal((branchLabels as any).endedText('talabat','797212'),'Moved 2026-11-01');
 });
+
+test('T-Star never counts a closed store as active and gives it no projected tier',()=>{
+ const page=periodPage('performance.js',{document:{getElementById:()=>({})},state:{tab:'',cloudResponse:{ratings:[]}}});
+ const row=(storeId:string)=>({storeId,storeName:'Store '+storeId,tier:'ADVANCED',metrics:{},periodFrom:'2026-12-01',periodTo:'2026-12-31'});
+ page.c.data={tstar:{activeCount:2,scopeCount:2,rows:[row('781834'),row('555')]}};
+ page.run('performanceState.period="monthly";performanceState.cache=data;paintTstarMonthly()');
+ const html=page.main.innerHTML;
+ assert.match(html,/1 active \/ 2 scoped branches · 1 not operating now/);
+ assert.match(html,/Store 781834 · Closed now, date unknown.*Not operating/);
+ assert.ok(html.indexOf('data-label="Branch">Store 555<')<html.indexOf('data-label="Branch">Store 781834'),'the closed row is last');
+ page.c.data.tstar={activeCount:1,scopeCount:1,rows:[row('555')]};page.run('performanceState.cache=data;paintTstarMonthly()');
+ assert.doesNotMatch(page.main.innerHTML,/operating|Closed/);
+});
