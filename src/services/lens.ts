@@ -12,11 +12,13 @@ export async function lensCoverage(user:AuthUser,db:Pick<ReturnType<typeof authD
   FROM dashboard_branch_sources s JOIN dashboard_branches b ON b.id=s.branch_id
   WHERE b.active=true AND s.source_type=ANY($1::text[]) ORDER BY b.id,s.source_type LIMIT 2001`,[allowed.flatMap(p=>p==='deliveroo'?['rating:deliveroo']:['rating:'+p,'performance:'+p])]);
  if(result.rows.length>2000)throw Error('LENS_COVERAGE_TOO_LARGE');
- const sources=result.rows.filter(r=>canAccess(user,r.brand,r.id)||canAccess(user,r.brand,r.canonical_key)).map(r=>{
+ const unique=new Map<string,any>();
+ for(const r of result.rows.filter(r=>canAccess(user,r.brand,r.id)||canAccess(user,r.brand,r.canonical_key)).map(r=>{
   const platform=r.source_type.split(':')[1];
   const identity=r.source_type.startsWith('rating:')?r.source_id:(platform==='talabat'?'TB_AE;':platform.toUpperCase()+';')+r.source_id;
-  return {platform,identity,branchId:r.id,canonicalKey:r.canonical_key,brand:r.brand,branch:r.branch_name,storeName:r.display_name};
- });
+  return {platform,identity,branchId:r.id,canonicalKey:r.canonical_key,brand:r.brand,branch:r.branch_name,storeName:r.display_name,performance:r.source_type.startsWith('performance:')};
+ })){const key=r.platform+'\0'+r.identity;if(!unique.has(key)||r.performance)unique.set(key,r);}
+ const sources=[...unique.values()].map(({performance,...source})=>source);
  return {state:'KNOWN',sources};
 }
 const day=(date:string,offset:number)=>new Date(Date.parse(date+'T00:00:00Z')+offset*86400000).toISOString().slice(0,10);

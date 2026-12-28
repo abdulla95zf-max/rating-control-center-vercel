@@ -28,7 +28,10 @@ test('all-zero Keeta and Noon snapshots are placeholders; a zero beside real act
  assert.deepEqual(counts(0,4),[0,4]);
 });
 test('approved display names share a row without hiding a second store',()=>{
- const two=[row('a','Barsha','performance:keeta','2'),row('b','Al Barsha','performance:talabat','1')];
+ const same=[row('a','Barsha','performance:keeta','2'),row('b','Al Barsha','performance:talabat','1')];
+ // A matching name alone never merges two records.
+ assert.equal(assemble(date,same,series).rows.length,2);
+ const two=same.map(r=>({...r,id:'a'}));
  assert.deepEqual(assemble(date,two,series).rows.map(r=>[r.branch,r.counts.slice(0,2)]),[['Barsha',[0,8]]]);
  assert.equal(assemble(date,[...two,row('c','Al Barsha','performance:talabat','7')],series).rows.length,2);
  assert.equal(assemble(date,[row('d','Al Wasl','performance:talabat','1','Marwareed')],series).rows[0]?.brand,'Morwarid');
