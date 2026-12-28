@@ -1,0 +1,1944 @@
+{
+ "about": "Synthetic values only. Snapshot times and period shapes imitate the real ones; orders and revenue do not.",
+ "timezone": "Asia/Dubai (UTC+4, no daylight saving)",
+ "truth": "outlet i of the 22 in scope order on day n (days since 1970-01-01): orders=i>=20?0:(7i+3n) mod 5; revenue=orders*(50+i)",
+ "roster": [
+  [
+   "R2813694825370398006896956A",
+   "KBBLFRAPKV"
+  ],
+  [
+   "R2813694825370398006896956A",
+   "KBBLFRP7ZM"
+  ],
+  [
+   "R2813694825370398006896956A",
+   "KBBLFR091K"
+  ],
+  [
+   "R2813694825370398006896956A",
+   "KBBFRJKRTU"
+  ],
+  [
+   "R2813694825370398006896956A",
+   "KBBLFR0QC3"
+  ],
+  [
+   "R2813694825370398006896956A",
+   "KBBLFR5RJC"
+  ],
+  [
+   "R2813694825370398006896956A",
+   "KBBLFRCR7N"
+  ],
+  [
+   "R2813694825370398006896956A",
+   "KBBLFR6A8A"
+  ],
+  [
+   "R2813694825370398006896956A",
+   "KBBLFRJKWG"
+  ],
+  [
+   "R2813694825370398006896956A",
+   "KBBLFRG8U0"
+  ],
+  [
+   "R2813694825370398006896956A",
+   "KBBLFRCJSD"
+  ],
+  [
+   "R2813694825370398006896956A",
+   "KBBLFRSTOG"
+  ],
+  [
+   "R2813694825370398006896956A",
+   "KBBLFRH256"
+  ],
+  [
+   "R9408821663380305655608737A",
+   "FRBKBBIEQF"
+  ],
+  [
+   "R9408821663380305655608737A",
+   "FRBKBBM5NA"
+  ],
+  [
+   "R9408821663380305655608737A",
+   "FRBKBB4N21"
+  ],
+  [
+   "R9408821663380305655608737A",
+   "FRBKBB74GE"
+  ],
+  [
+   "R9408821663380305655608737A",
+   "FRBKBB08PH"
+  ],
+  [
+   "R9408821663380305655608737A",
+   "FRBKBB25EW"
+  ],
+  [
+   "R9408821663380305655608737A",
+   "FRBKBB5Y5X"
+  ],
+  [
+   "R9408821663380305655608737A",
+   "FRBKBBUK24"
+  ],
+  [
+   "R9408821663380305655608737A",
+   "FRBKBBS0X9"
+  ]
+ ],
+ "scenarios": [
+  {
+   "name": "the 12 affected days and 8 affected weeks",
+   "now": "2026-12-27T08:00:00.000Z",
+   "snapshots": [
+    {
+     "from": "2026-11-07",
+     "to": "2026-11-07",
+     "observedAt": "2026-11-07T15:07:12.000Z",
+     "patch": [
+      {
+       "outlets": [
+        1,
+        2,
+        3,
+        4,
+        6,
+        7,
+        8
+       ],
+       "zero": true
+      }
+     ]
+    },
+    {
+     "from": "2026-11-16",
+     "to": "2026-11-16",
+     "observedAt": "2026-11-16T18:53:44.000Z",
+     "patch": [
+      {
+       "outlets": [
+        1,
+        2,
+        3,
+        4,
+        6,
+        7,
+        8
+       ],
+       "zero": true
+      }
+     ]
+    },
+    {
+     "from": "2026-11-29",
+     "to": "2026-11-29",
+     "observedAt": "2026-11-29T17:10:32.000Z",
+     "patch": [
+      {
+       "outlets": [
+        1,
+        2,
+        3,
+        4,
+        6,
+        7,
+        8
+       ],
+       "zero": true
+      }
+     ]
+    },
+    {
+     "from": "2026-12-06",
+     "to": "2026-12-06",
+     "observedAt": "2026-12-06T17:28:03.000Z",
+     "patch": [
+      {
+       "outlets": [
+        1,
+        2,
+        3,
+        4,
+        6,
+        7,
+        8
+       ],
+       "zero": true
+      }
+     ]
+    },
+    {
+     "from": "2026-11-30",
+     "to": "2026-11-30",
+     "observedAt": "2026-11-30T21:40:15.000Z",
+     "patch": [
+      {
+       "revenueFactor": 0.7
+      }
+     ]
+    },
+    {
+     "from": "2026-12-07",
+     "to": "2026-12-07",
+     "observedAt": "2026-12-07T22:07:23.000Z",
+     "patch": [
+      {
+       "revenueFactor": 0.7
+      }
+     ]
+    },
+    {
+     "from": "2026-12-08",
+     "to": "2026-12-08",
+     "observedAt": "2026-12-08T20:50:28.000Z",
+     "patch": [
+      {
+       "revenueFactor": 0.7
+      }
+     ]
+    },
+    {
+     "from": "2026-12-09",
+     "to": "2026-12-09",
+     "observedAt": "2026-12-09T23:42:48.000Z",
+     "patch": [
+      {
+       "revenueFactor": 0.7
+      }
+     ]
+    },
+    {
+     "from": "2026-12-10",
+     "to": "2026-12-10",
+     "observedAt": "2026-12-11T01:59:08.000Z",
+     "patch": [
+      {
+       "zero": true
+      }
+     ]
+    },
+    {
+     "from": "2026-12-11",
+     "to": "2026-12-11",
+     "observedAt": "2026-12-12T01:53:14.000Z",
+     "patch": [
+      {
+       "zero": true
+      }
+     ]
+    },
+    {
+     "from": "2026-12-12",
+     "to": "2026-12-12",
+     "observedAt": "2026-12-13T00:31:30.000Z",
+     "patch": [
+      {
+       "zero": true
+      }
+     ]
+    },
+    {
+     "from": "2026-12-13",
+     "to": "2026-12-13",
+     "observedAt": "2026-12-14T00:07:33.000Z",
+     "patch": [
+      {
+       "zero": true
+      }
+     ]
+    },
+    {
+     "from": "2026-11-24",
+     "to": "2026-11-30",
+     "observedAt": "2026-11-30T21:40:15.000Z",
+     "patch": [
+      {
+       "day": "2026-11-30",
+       "revenueFactor": 0.7
+      }
+     ]
+    },
+    {
+     "from": "2026-12-01",
+     "to": "2026-12-07",
+     "observedAt": "2026-12-07T22:07:23.000Z",
+     "patch": [
+      {
+       "day": "2026-12-07",
+       "revenueFactor": 0.7
+      }
+     ]
+    },
+    {
+     "from": "2026-12-02",
+     "to": "2026-12-08",
+     "observedAt": "2026-12-08T20:50:28.000Z",
+     "patch": [
+      {
+       "day": "2026-12-08",
+       "revenueFactor": 0.7
+      }
+     ]
+    },
+    {
+     "from": "2026-12-03",
+     "to": "2026-12-09",
+     "observedAt": "2026-12-09T23:42:48.000Z",
+     "patch": [
+      {
+       "day": "2026-12-09",
+       "revenueFactor": 0.7
+      }
+     ]
+    },
+    {
+     "from": "2026-12-04",
+     "to": "2026-12-10",
+     "observedAt": "2026-12-11T01:59:08.000Z",
+     "patch": [
+      {
+       "day": "2026-12-10",
+       "zero": true
+      }
+     ]
+    },
+    {
+     "from": "2026-12-05",
+     "to": "2026-12-11",
+     "observedAt": "2026-12-12T01:53:14.000Z",
+     "patch": [
+      {
+       "day": "2026-12-11",
+       "zero": true
+      }
+     ]
+    },
+    {
+     "from": "2026-12-06",
+     "to": "2026-12-12",
+     "observedAt": "2026-12-13T00:31:30.000Z",
+     "patch": [
+      {
+       "day": "2026-12-12",
+       "zero": true
+      }
+     ]
+    },
+    {
+     "from": "2026-12-07",
+     "to": "2026-12-13",
+     "observedAt": "2026-12-14T00:07:33.000Z",
+     "patch": [
+      {
+       "day": "2026-12-13",
+       "zero": true
+      }
+     ]
+    },
+    {
+     "from": "2026-11-01",
+     "to": "2026-11-30",
+     "observedAt": "2026-12-26T15:15:00.000Z"
+    },
+    {
+     "from": "2026-11-01",
+     "to": "2026-11-30",
+     "observedAt": "2026-12-27T05:34:10.000Z"
+    },
+    {
+     "from": "2026-12-01",
+     "to": "2026-12-25",
+     "observedAt": "2026-12-26T15:14:50.000Z"
+    },
+    {
+     "from": "2026-12-01",
+     "to": "2026-12-26",
+     "observedAt": "2026-12-27T05:33:54.000Z"
+    }
+   ],
+   "expect": [
+    {
+     "from": "2026-11-07",
+     "to": "2026-11-07",
+     "source": "CHART",
+     "orders": 40,
+     "revenue": 2360
+    },
+    {
+     "from": "2026-11-16",
+     "to": "2026-11-16",
+     "source": "CHART",
+     "orders": 40,
+     "revenue": 2360
+    },
+    {
+     "from": "2026-11-29",
+     "to": "2026-11-29",
+     "source": "CHART",
+     "orders": 40,
+     "revenue": 2380
+    },
+    {
+     "from": "2026-12-06",
+     "to": "2026-12-06",
+     "source": "CHART",
+     "orders": 40,
+     "revenue": 2360
+    },
+    {
+     "from": "2026-11-30",
+     "to": "2026-11-30",
+     "source": "CHART",
+     "orders": 40,
+     "revenue": 2400
+    },
+    {
+     "from": "2026-12-07",
+     "to": "2026-12-07",
+     "source": "CHART",
+     "orders": 40,
+     "revenue": 2360
+    },
+    {
+     "from": "2026-12-08",
+     "to": "2026-12-08",
+     "source": "CHART",
+     "orders": 40,
+     "revenue": 2400
+    },
+    {
+     "from": "2026-12-09",
+     "to": "2026-12-09",
+     "source": "CHART",
+     "orders": 40,
+     "revenue": 2380
+    },
+    {
+     "from": "2026-12-10",
+     "to": "2026-12-10",
+     "source": "CHART",
+     "orders": 40,
+     "revenue": 2400
+    },
+    {
+     "from": "2026-12-11",
+     "to": "2026-12-11",
+     "source": "CHART",
+     "orders": 40,
+     "revenue": 2360
+    },
+    {
+     "from": "2026-12-12",
+     "to": "2026-12-12",
+     "source": "CHART",
+     "orders": 40,
+     "revenue": 2360
+    },
+    {
+     "from": "2026-12-13",
+     "to": "2026-12-13",
+     "source": "CHART",
+     "orders": 40,
+     "revenue": 2400
+    },
+    {
+     "from": "2026-11-24",
+     "to": "2026-11-30",
+     "source": "SUM_OF_DAYS",
+     "orders": 280,
+     "revenue": 16680
+    },
+    {
+     "from": "2026-12-01",
+     "to": "2026-12-07",
+     "source": "SUM_OF_DAYS",
+     "orders": 280,
+     "revenue": 16620
+    },
+    {
+     "from": "2026-12-02",
+     "to": "2026-12-08",
+     "source": "SUM_OF_DAYS",
+     "orders": 280,
+     "revenue": 16660
+    },
+    {
+     "from": "2026-12-03",
+     "to": "2026-12-09",
+     "source": "SUM_OF_DAYS",
+     "orders": 280,
+     "revenue": 16680
+    },
+    {
+     "from": "2026-12-04",
+     "to": "2026-12-10",
+     "source": "SUM_OF_DAYS",
+     "orders": 280,
+     "revenue": 16680
+    },
+    {
+     "from": "2026-12-05",
+     "to": "2026-12-11",
+     "source": "SUM_OF_DAYS",
+     "orders": 280,
+     "revenue": 16660
+    },
+    {
+     "from": "2026-12-06",
+     "to": "2026-12-12",
+     "source": "SUM_OF_DAYS",
+     "orders": 280,
+     "revenue": 16620
+    },
+    {
+     "from": "2026-12-07",
+     "to": "2026-12-13",
+     "source": "SUM_OF_DAYS",
+     "orders": 280,
+     "revenue": 16660
+    }
+   ]
+  },
+  {
+   "name": "a valid daily report wins over the chart",
+   "now": "2026-12-27T08:00:00.000Z",
+   "snapshots": [
+    {
+     "from": "2026-12-20",
+     "to": "2026-12-20",
+     "observedAt": "2026-12-21T18:12:00.000Z"
+    },
+    {
+     "from": "2026-12-01",
+     "to": "2026-12-25",
+     "observedAt": "2026-12-26T15:14:50.000Z"
+    },
+    {
+     "from": "2026-12-01",
+     "to": "2026-12-26",
+     "observedAt": "2026-12-27T05:33:54.000Z"
+    }
+   ],
+   "expect": [
+    {
+     "from": "2026-12-20",
+     "to": "2026-12-20",
+     "source": "DAILY_REPORT",
+     "orders": 40,
+     "revenue": 2400
+    }
+   ]
+  },
+  {
+   "name": "a later all-zero daily report does not beat the chart or an older valid daily report",
+   "now": "2026-12-27T08:00:00.000Z",
+   "snapshots": [
+    {
+     "from": "2026-12-10",
+     "to": "2026-12-10",
+     "observedAt": "2026-12-27T07:00:00.000Z",
+     "patch": [
+      {
+       "zero": true
+      }
+     ]
+    },
+    {
+     "from": "2026-12-20",
+     "to": "2026-12-20",
+     "observedAt": "2026-12-21T18:12:00.000Z"
+    },
+    {
+     "from": "2026-12-20",
+     "to": "2026-12-20",
+     "observedAt": "2026-12-27T07:01:00.000Z",
+     "patch": [
+      {
+       "zero": true
+      }
+     ]
+    },
+    {
+     "from": "2026-12-01",
+     "to": "2026-12-25",
+     "observedAt": "2026-12-26T15:14:50.000Z"
+    },
+    {
+     "from": "2026-12-01",
+     "to": "2026-12-26",
+     "observedAt": "2026-12-27T05:33:54.000Z"
+    }
+   ],
+   "expect": [
+    {
+     "from": "2026-12-10",
+     "to": "2026-12-10",
+     "source": "CHART",
+     "orders": 40,
+     "revenue": 2400
+    },
+    {
+     "from": "2026-12-20",
+     "to": "2026-12-20",
+     "source": "DAILY_REPORT",
+     "orders": 40,
+     "revenue": 2400
+    }
+   ]
+  },
+  {
+   "name": "09:29:59.999 is too early and 09:30:00.000 is ready",
+   "now": "2026-12-27T08:00:00.000Z",
+   "snapshots": [
+    {
+     "from": "2026-12-14",
+     "to": "2026-12-14",
+     "observedAt": "2026-12-15T05:29:59.999Z"
+    },
+    {
+     "from": "2026-12-15",
+     "to": "2026-12-15",
+     "observedAt": "2026-12-16T05:30:00.000Z"
+    }
+   ],
+   "expect": [
+    {
+     "from": "2026-12-14",
+     "to": "2026-12-14",
+     "orders": null,
+     "revenue": null,
+     "ordersReason": "NO_ELIGIBLE_SNAPSHOT",
+     "revenueReason": "NO_ELIGIBLE_SNAPSHOT"
+    },
+    {
+     "from": "2026-12-15",
+     "to": "2026-12-15",
+     "source": "DAILY_REPORT",
+     "orders": 40,
+     "revenue": 2400
+    }
+   ]
+  },
+  {
+   "name": "a missing point is unavailable, never zero, and it makes the week unavailable",
+   "now": "2026-12-27T08:00:00.000Z",
+   "snapshots": [
+    {
+     "from": "2026-12-01",
+     "to": "2026-12-25",
+     "observedAt": "2026-12-26T15:14:50.000Z"
+    },
+    {
+     "from": "2026-12-01",
+     "to": "2026-12-26",
+     "observedAt": "2026-12-27T05:33:54.000Z",
+     "patch": [
+      {
+       "day": "2026-12-10",
+       "outlets": [
+        5
+       ],
+       "drop": true
+      }
+     ]
+    }
+   ],
+   "expect": [
+    {
+     "from": "2026-12-10",
+     "to": "2026-12-10",
+     "orders": null,
+     "revenue": null,
+     "ordersReason": "POINT_MISSING",
+     "revenueReason": "POINT_MISSING"
+    },
+    {
+     "from": "2026-12-04",
+     "to": "2026-12-10",
+     "orders": null,
+     "revenue": null,
+     "ordersReason": "POINT_MISSING",
+     "revenueReason": "POINT_MISSING"
+    },
+    {
+     "from": "2026-12-09",
+     "to": "2026-12-09",
+     "source": "CHART",
+     "orders": 40,
+     "revenue": 2380
+    }
+   ]
+  },
+  {
+   "name": "a duplicate point is refused",
+   "now": "2026-12-27T08:00:00.000Z",
+   "snapshots": [
+    {
+     "from": "2026-12-01",
+     "to": "2026-12-25",
+     "observedAt": "2026-12-26T15:14:50.000Z"
+    },
+    {
+     "from": "2026-12-01",
+     "to": "2026-12-26",
+     "observedAt": "2026-12-27T05:33:54.000Z",
+     "patch": [
+      {
+       "day": "2026-12-11",
+       "outlets": [
+        5
+       ],
+       "duplicate": true
+      }
+     ]
+    }
+   ],
+   "expect": [
+    {
+     "from": "2026-12-11",
+     "to": "2026-12-11",
+     "orders": null,
+     "revenue": null,
+     "ordersReason": "POINT_DUPLICATE",
+     "revenueReason": "POINT_DUPLICATE"
+    }
+   ]
+  },
+  {
+   "name": "orders and revenue are judged apart: a revenue conflict keeps orders",
+   "now": "2026-12-27T08:00:00.000Z",
+   "snapshots": [
+    {
+     "from": "2026-12-01",
+     "to": "2026-12-25",
+     "observedAt": "2026-12-26T15:14:50.000Z"
+    },
+    {
+     "from": "2026-12-01",
+     "to": "2026-12-26",
+     "observedAt": "2026-12-27T05:33:54.000Z",
+     "patch": [
+      {
+       "day": "2026-12-12",
+       "outlets": [
+        1
+       ],
+       "revenueFactor": 1.1
+      }
+     ]
+    }
+   ],
+   "expect": [
+    {
+     "from": "2026-12-12",
+     "to": "2026-12-12",
+     "orders": 40,
+     "revenue": null,
+     "revenueReason": "SOURCE_CONFLICT"
+    },
+    {
+     "from": "2026-12-06",
+     "to": "2026-12-12",
+     "orders": 280,
+     "revenue": null,
+     "revenueReason": "SOURCE_CONFLICT"
+    }
+   ]
+  },
+  {
+   "name": "an order conflict withholds orders and keeps revenue",
+   "now": "2026-12-27T08:00:00.000Z",
+   "snapshots": [
+    {
+     "from": "2026-12-01",
+     "to": "2026-12-25",
+     "observedAt": "2026-12-26T15:14:50.000Z"
+    },
+    {
+     "from": "2026-12-01",
+     "to": "2026-12-26",
+     "observedAt": "2026-12-27T05:33:54.000Z",
+     "patch": [
+      {
+       "day": "2026-12-12",
+       "outlets": [
+        1
+       ],
+       "orders": 9
+      }
+     ]
+    }
+   ],
+   "expect": [
+    {
+     "from": "2026-12-12",
+     "to": "2026-12-12",
+     "orders": null,
+     "revenue": 2360,
+     "ordersReason": "SOURCE_CONFLICT"
+    }
+   ]
+  },
+  {
+   "name": "null revenue at one outlet withholds revenue and keeps orders",
+   "now": "2026-12-27T08:00:00.000Z",
+   "snapshots": [
+    {
+     "from": "2026-12-01",
+     "to": "2026-12-25",
+     "observedAt": "2026-12-26T15:14:50.000Z",
+     "patch": [
+      {
+       "day": "2026-12-12",
+       "outlets": [
+        1
+       ],
+       "revenue": null
+      }
+     ]
+    },
+    {
+     "from": "2026-12-01",
+     "to": "2026-12-26",
+     "observedAt": "2026-12-27T05:33:54.000Z",
+     "patch": [
+      {
+       "day": "2026-12-12",
+       "outlets": [
+        1
+       ],
+       "revenue": null
+      }
+     ]
+    }
+   ],
+   "expect": [
+    {
+     "from": "2026-12-12",
+     "to": "2026-12-12",
+     "orders": 40,
+     "revenue": null,
+     "revenueReason": "POINT_INVALID"
+    }
+   ]
+  },
+  {
+   "name": "null orders at one outlet withholds orders and keeps revenue",
+   "now": "2026-12-27T08:00:00.000Z",
+   "snapshots": [
+    {
+     "from": "2026-12-01",
+     "to": "2026-12-25",
+     "observedAt": "2026-12-26T15:14:50.000Z",
+     "patch": [
+      {
+       "day": "2026-12-12",
+       "outlets": [
+        1
+       ],
+       "orders": null
+      }
+     ]
+    },
+    {
+     "from": "2026-12-01",
+     "to": "2026-12-26",
+     "observedAt": "2026-12-27T05:33:54.000Z",
+     "patch": [
+      {
+       "day": "2026-12-12",
+       "outlets": [
+        1
+       ],
+       "orders": null
+      }
+     ]
+    }
+   ],
+   "expect": [
+    {
+     "from": "2026-12-12",
+     "to": "2026-12-12",
+     "orders": null,
+     "revenue": 2360,
+     "ordersReason": "POINT_INVALID"
+    }
+   ]
+  },
+  {
+   "name": "null orders with zero revenue everywhere never becomes a zero",
+   "now": "2026-12-27T08:00:00.000Z",
+   "snapshots": [
+    {
+     "from": "2026-12-01",
+     "to": "2026-12-25",
+     "observedAt": "2026-12-26T15:14:50.000Z",
+     "patch": [
+      {
+       "day": "2026-12-12",
+       "orders": null,
+       "revenue": 0
+      }
+     ]
+    },
+    {
+     "from": "2026-12-01",
+     "to": "2026-12-26",
+     "observedAt": "2026-12-27T05:33:54.000Z",
+     "patch": [
+      {
+       "day": "2026-12-12",
+       "orders": null,
+       "revenue": 0
+      }
+     ]
+    }
+   ],
+   "expect": [
+    {
+     "from": "2026-12-12",
+     "to": "2026-12-12",
+     "orders": null,
+     "revenue": null,
+     "ordersReason": "POINT_INVALID",
+     "revenueReason": "UNCONFIRMED_ZERO"
+    }
+   ]
+  },
+  {
+   "name": "an order conflict with zero revenue everywhere never becomes a zero",
+   "now": "2026-12-27T08:00:00.000Z",
+   "snapshots": [
+    {
+     "from": "2026-12-01",
+     "to": "2026-12-25",
+     "observedAt": "2026-12-26T15:14:50.000Z",
+     "patch": [
+      {
+       "day": "2026-12-12",
+       "zero": true
+      }
+     ]
+    },
+    {
+     "from": "2026-12-01",
+     "to": "2026-12-26",
+     "observedAt": "2026-12-27T05:33:54.000Z",
+     "patch": [
+      {
+       "day": "2026-12-12",
+       "revenue": 0
+      }
+     ]
+    }
+   ],
+   "expect": [
+    {
+     "from": "2026-12-12",
+     "to": "2026-12-12",
+     "orders": null,
+     "revenue": null,
+     "ordersReason": "SOURCE_CONFLICT",
+     "revenueReason": "ZERO_REVENUE_WITH_ORDERS"
+    }
+   ]
+  },
+  {
+   "name": "chart: orders everywhere but zero revenue at every outlet",
+   "now": "2026-12-27T08:00:00.000Z",
+   "snapshots": [
+    {
+     "from": "2026-12-01",
+     "to": "2026-12-25",
+     "observedAt": "2026-12-26T15:14:50.000Z",
+     "patch": [
+      {
+       "day": "2026-12-12",
+       "revenue": 0
+      }
+     ]
+    },
+    {
+     "from": "2026-12-01",
+     "to": "2026-12-26",
+     "observedAt": "2026-12-27T05:33:54.000Z",
+     "patch": [
+      {
+       "day": "2026-12-12",
+       "revenue": 0
+      }
+     ]
+    }
+   ],
+   "expect": [
+    {
+     "from": "2026-12-12",
+     "to": "2026-12-12",
+     "orders": 40,
+     "revenue": null,
+     "revenueReason": "ZERO_REVENUE_WITH_ORDERS"
+    },
+    {
+     "from": "2026-12-06",
+     "to": "2026-12-12",
+     "orders": 280,
+     "revenue": null,
+     "revenueReason": "ZERO_REVENUE_WITH_ORDERS"
+    }
+   ]
+  },
+  {
+   "name": "chart: zero revenue at one outlet that has orders",
+   "now": "2026-12-27T08:00:00.000Z",
+   "snapshots": [
+    {
+     "from": "2026-12-01",
+     "to": "2026-12-25",
+     "observedAt": "2026-12-26T15:14:50.000Z",
+     "patch": [
+      {
+       "day": "2026-12-12",
+       "outlets": [
+        1
+       ],
+       "revenue": 0
+      }
+     ]
+    },
+    {
+     "from": "2026-12-01",
+     "to": "2026-12-26",
+     "observedAt": "2026-12-27T05:33:54.000Z",
+     "patch": [
+      {
+       "day": "2026-12-12",
+       "outlets": [
+        1
+       ],
+       "revenue": 0
+      }
+     ]
+    }
+   ],
+   "expect": [
+    {
+     "from": "2026-12-12",
+     "to": "2026-12-12",
+     "orders": 40,
+     "revenue": null,
+     "revenueReason": "ZERO_REVENUE_WITH_ORDERS"
+    },
+    {
+     "from": "2026-12-06",
+     "to": "2026-12-12",
+     "orders": 280,
+     "revenue": null,
+     "revenueReason": "ZERO_REVENUE_WITH_ORDERS"
+    }
+   ]
+  },
+  {
+   "name": "daily report: zero revenue at every outlet, valid monthly chart",
+   "now": "2026-12-27T08:00:00.000Z",
+   "snapshots": [
+    {
+     "from": "2026-12-12",
+     "to": "2026-12-12",
+     "observedAt": "2026-12-13T06:00:00.000Z",
+     "patch": [
+      {
+       "day": "2026-12-12",
+       "revenue": 0
+      }
+     ]
+    },
+    {
+     "from": "2026-12-01",
+     "to": "2026-12-25",
+     "observedAt": "2026-12-26T15:14:50.000Z"
+    },
+    {
+     "from": "2026-12-01",
+     "to": "2026-12-26",
+     "observedAt": "2026-12-27T05:33:54.000Z"
+    }
+   ],
+   "expect": [
+    {
+     "from": "2026-12-12",
+     "to": "2026-12-12",
+     "source": "MIXED",
+     "orders": 40,
+     "revenue": 2360
+    },
+    {
+     "from": "2026-12-06",
+     "to": "2026-12-12",
+     "source": "SUM_OF_DAYS",
+     "orders": 280,
+     "revenue": 16620
+    }
+   ]
+  },
+  {
+   "name": "daily report: zero revenue at one outlet, valid monthly chart",
+   "now": "2026-12-27T08:00:00.000Z",
+   "snapshots": [
+    {
+     "from": "2026-12-12",
+     "to": "2026-12-12",
+     "observedAt": "2026-12-13T06:00:00.000Z",
+     "patch": [
+      {
+       "day": "2026-12-12",
+       "outlets": [
+        1
+       ],
+       "revenue": 0
+      }
+     ]
+    },
+    {
+     "from": "2026-12-01",
+     "to": "2026-12-25",
+     "observedAt": "2026-12-26T15:14:50.000Z"
+    },
+    {
+     "from": "2026-12-01",
+     "to": "2026-12-26",
+     "observedAt": "2026-12-27T05:33:54.000Z"
+    }
+   ],
+   "expect": [
+    {
+     "from": "2026-12-12",
+     "to": "2026-12-12",
+     "source": "MIXED",
+     "orders": 40,
+     "revenue": 2360
+    },
+    {
+     "from": "2026-12-06",
+     "to": "2026-12-12",
+     "source": "SUM_OF_DAYS",
+     "orders": 280,
+     "revenue": 16620
+    }
+   ]
+  },
+  {
+   "name": "daily report: zero revenue and no valid alternative keeps the orders",
+   "now": "2026-12-27T08:00:00.000Z",
+   "snapshots": [
+    {
+     "from": "2026-12-12",
+     "to": "2026-12-12",
+     "observedAt": "2026-12-13T06:00:00.000Z",
+     "patch": [
+      {
+       "day": "2026-12-12",
+       "revenue": 0
+      }
+     ]
+    }
+   ],
+   "expect": [
+    {
+     "from": "2026-12-12",
+     "to": "2026-12-12",
+     "orders": 40,
+     "revenue": null,
+     "revenueReason": "ZERO_REVENUE_WITH_ORDERS",
+     "source": "DAILY_REPORT"
+    }
+   ]
+  },
+  {
+   "name": "daily report: zero revenue and an equally suspicious chart keeps the orders",
+   "now": "2026-12-27T08:00:00.000Z",
+   "snapshots": [
+    {
+     "from": "2026-12-12",
+     "to": "2026-12-12",
+     "observedAt": "2026-12-13T06:00:00.000Z",
+     "patch": [
+      {
+       "day": "2026-12-12",
+       "revenue": 0
+      }
+     ]
+    },
+    {
+     "from": "2026-12-01",
+     "to": "2026-12-25",
+     "observedAt": "2026-12-26T15:14:50.000Z",
+     "patch": [
+      {
+       "day": "2026-12-12",
+       "revenue": 0
+      }
+     ]
+    },
+    {
+     "from": "2026-12-01",
+     "to": "2026-12-26",
+     "observedAt": "2026-12-27T05:33:54.000Z",
+     "patch": [
+      {
+       "day": "2026-12-12",
+       "revenue": 0
+      }
+     ]
+    }
+   ],
+   "expect": [
+    {
+     "from": "2026-12-12",
+     "to": "2026-12-12",
+     "orders": 40,
+     "revenue": null,
+     "revenueReason": "ZERO_REVENUE_WITH_ORDERS",
+     "source": "DAILY_REPORT"
+    }
+   ]
+  },
+  {
+   "name": "daily report: chart revenue is refused when its orders differ from the daily orders",
+   "now": "2026-12-27T08:00:00.000Z",
+   "snapshots": [
+    {
+     "from": "2026-12-12",
+     "to": "2026-12-12",
+     "observedAt": "2026-12-13T06:00:00.000Z",
+     "patch": [
+      {
+       "day": "2026-12-12",
+       "revenue": 0
+      }
+     ]
+    },
+    {
+     "from": "2026-12-01",
+     "to": "2026-12-25",
+     "observedAt": "2026-12-26T15:14:50.000Z",
+     "patch": [
+      {
+       "day": "2026-12-12",
+       "outlets": [
+        1
+       ],
+       "orders": 9
+      }
+     ]
+    },
+    {
+     "from": "2026-12-01",
+     "to": "2026-12-26",
+     "observedAt": "2026-12-27T05:33:54.000Z",
+     "patch": [
+      {
+       "day": "2026-12-12",
+       "outlets": [
+        1
+       ],
+       "orders": 9
+      }
+     ]
+    }
+   ],
+   "expect": [
+    {
+     "from": "2026-12-12",
+     "to": "2026-12-12",
+     "orders": 40,
+     "revenue": null,
+     "revenueReason": "SOURCES_DISAGREE"
+    }
+   ]
+  },
+  {
+   "name": "daily report: an older valid revenue supplies the newer valid orders",
+   "now": "2026-12-27T08:00:00.000Z",
+   "snapshots": [
+    {
+     "from": "2026-12-12",
+     "to": "2026-12-12",
+     "observedAt": "2026-12-13T06:00:00.000Z"
+    },
+    {
+     "from": "2026-12-12",
+     "to": "2026-12-12",
+     "observedAt": "2026-12-14T06:00:00.000Z",
+     "patch": [
+      {
+       "day": "2026-12-12",
+       "revenue": 0
+      }
+     ]
+    }
+   ],
+   "expect": [
+    {
+     "from": "2026-12-12",
+     "to": "2026-12-12",
+     "source": "DAILY_REPORT",
+     "orders": 40,
+     "revenue": 2360
+    }
+   ]
+  },
+  {
+   "name": "confirmed zeros are kept: outlets with 0 orders and 0 revenue while others sold",
+   "now": "2026-12-27T08:00:00.000Z",
+   "snapshots": [
+    {
+     "from": "2026-12-12",
+     "to": "2026-12-12",
+     "observedAt": "2026-12-13T06:00:00.000Z"
+    },
+    {
+     "from": "2026-12-01",
+     "to": "2026-12-25",
+     "observedAt": "2026-12-26T15:14:50.000Z"
+    },
+    {
+     "from": "2026-12-01",
+     "to": "2026-12-26",
+     "observedAt": "2026-12-27T05:33:54.000Z"
+    }
+   ],
+   "expect": [
+    {
+     "from": "2026-12-12",
+     "to": "2026-12-12",
+     "source": "DAILY_REPORT",
+     "orders": 40,
+     "revenue": 2360
+    },
+    {
+     "from": "2026-12-11",
+     "to": "2026-12-11",
+     "source": "CHART",
+     "orders": 40,
+     "revenue": 2360
+    }
+   ]
+  },
+  {
+   "name": "daily report: revenue without orders invalidates both, then the chart supplies both",
+   "now": "2026-12-27T08:00:00.000Z",
+   "snapshots": [
+    {
+     "from": "2026-12-12",
+     "to": "2026-12-12",
+     "observedAt": "2026-12-13T06:00:00.000Z",
+     "patch": [
+      {
+       "outlets": [
+        21
+       ],
+       "orders": 0,
+       "revenue": 40
+      }
+     ]
+    },
+    {
+     "from": "2026-12-01",
+     "to": "2026-12-25",
+     "observedAt": "2026-12-26T15:14:50.000Z"
+    },
+    {
+     "from": "2026-12-01",
+     "to": "2026-12-26",
+     "observedAt": "2026-12-27T05:33:54.000Z"
+    }
+   ],
+   "expect": [
+    {
+     "from": "2026-12-12",
+     "to": "2026-12-12",
+     "source": "CHART",
+     "orders": 40,
+     "revenue": 2360
+    }
+   ]
+  },
+  {
+   "name": "daily report: revenue without orders and no alternative",
+   "now": "2026-12-27T08:00:00.000Z",
+   "snapshots": [
+    {
+     "from": "2026-12-12",
+     "to": "2026-12-12",
+     "observedAt": "2026-12-13T06:00:00.000Z",
+     "patch": [
+      {
+       "outlets": [
+        21
+       ],
+       "orders": 0,
+       "revenue": 40
+      }
+     ]
+    }
+   ],
+   "expect": [
+    {
+     "from": "2026-12-12",
+     "to": "2026-12-12",
+     "orders": null,
+     "revenue": null,
+     "ordersReason": "NO_ELIGIBLE_SNAPSHOT",
+     "revenueReason": "NO_ELIGIBLE_SNAPSHOT"
+    }
+   ]
+  },
+  {
+   "name": "weekly report with one zero-revenue day keeps orders and takes revenue from seven monthly chart days",
+   "now": "2026-12-27T08:00:00.000Z",
+   "snapshots": [
+    {
+     "from": "2026-12-06",
+     "to": "2026-12-12",
+     "observedAt": "2026-12-15T06:00:00.000Z",
+     "patch": [
+      {
+       "day": "2026-12-12",
+       "revenue": 0
+      }
+     ]
+    },
+    {
+     "from": "2026-12-01",
+     "to": "2026-12-25",
+     "observedAt": "2026-12-26T15:14:50.000Z"
+    },
+    {
+     "from": "2026-12-01",
+     "to": "2026-12-26",
+     "observedAt": "2026-12-27T05:33:54.000Z"
+    }
+   ],
+   "expect": [
+    {
+     "from": "2026-12-06",
+     "to": "2026-12-12",
+     "source": "MIXED",
+     "orders": 280,
+     "revenue": 16620
+    }
+   ]
+  },
+  {
+   "name": "weekly report with one zero-revenue day and no monthly chart",
+   "now": "2026-12-27T08:00:00.000Z",
+   "snapshots": [
+    {
+     "from": "2026-12-06",
+     "to": "2026-12-12",
+     "observedAt": "2026-12-15T06:00:00.000Z",
+     "patch": [
+      {
+       "day": "2026-12-12",
+       "revenue": 0
+      }
+     ]
+    }
+   ],
+   "expect": [
+    {
+     "from": "2026-12-06",
+     "to": "2026-12-12",
+     "orders": 280,
+     "revenue": null,
+     "revenueReason": "ZERO_REVENUE_WITH_ORDERS"
+    }
+   ]
+  },
+  {
+   "name": "8 December: days 1 to 7 are also a seven-day report, so its chart is refused but its total is usable",
+   "now": "2026-12-08T08:00:00.000Z",
+   "snapshots": [
+    {
+     "from": "2026-12-01",
+     "to": "2026-12-07",
+     "observedAt": "2026-12-08T06:00:00.000Z"
+    }
+   ],
+   "expect": [
+    {
+     "from": "2026-12-05",
+     "to": "2026-12-05",
+     "orders": null,
+     "revenue": null,
+     "ordersReason": "NO_ELIGIBLE_SNAPSHOT",
+     "revenueReason": "NO_ELIGIBLE_SNAPSHOT"
+    },
+    {
+     "from": "2026-12-01",
+     "to": "2026-12-07",
+     "source": "PERIOD_REPORT",
+     "orders": 280,
+     "revenue": 16620
+    }
+   ]
+  },
+  {
+   "name": "9 December: the eight-day month to date supplies day 5 and day 7",
+   "now": "2026-12-09T08:00:00.000Z",
+   "snapshots": [
+    {
+     "from": "2026-12-01",
+     "to": "2026-12-07",
+     "observedAt": "2026-12-08T06:00:00.000Z"
+    },
+    {
+     "from": "2026-12-01",
+     "to": "2026-12-08",
+     "observedAt": "2026-12-09T06:00:00.000Z"
+    }
+   ],
+   "expect": [
+    {
+     "from": "2026-12-05",
+     "to": "2026-12-05",
+     "source": "CHART",
+     "orders": 40,
+     "revenue": 2400
+    },
+    {
+     "from": "2026-12-07",
+     "to": "2026-12-07",
+     "source": "CHART",
+     "orders": 40,
+     "revenue": 2360
+    }
+   ]
+  },
+  {
+   "name": "a report crossing two months is not a monthly report for either month",
+   "now": "2026-12-27T08:00:00.000Z",
+   "snapshots": [
+    {
+     "from": "2026-11-01",
+     "to": "2026-12-10",
+     "observedAt": "2026-12-27T07:00:00.000Z"
+    }
+   ],
+   "expect": [
+    {
+     "from": "2026-12-05",
+     "to": "2026-12-05",
+     "orders": null,
+     "revenue": null,
+     "ordersReason": "NO_ELIGIBLE_SNAPSHOT",
+     "revenueReason": "NO_ELIGIBLE_SNAPSHOT"
+    },
+    {
+     "from": "2026-11-20",
+     "to": "2026-11-20",
+     "orders": null,
+     "revenue": null,
+     "ordersReason": "NO_ELIGIBLE_SNAPSHOT",
+     "revenueReason": "NO_ELIGIBLE_SNAPSHOT"
+    }
+   ]
+  },
+  {
+   "name": "weekly report with revenue without orders in mid-week is refused for both, then rebuilt from the monthly chart",
+   "now": "2026-12-27T08:00:00.000Z",
+   "snapshots": [
+    {
+     "from": "2026-12-06",
+     "to": "2026-12-12",
+     "observedAt": "2026-12-15T06:00:00.000Z",
+     "patch": [
+      {
+       "day": "2026-12-09",
+       "outlets": [
+        21
+       ],
+       "orders": 0,
+       "revenue": 40
+      }
+     ]
+    },
+    {
+     "from": "2026-12-01",
+     "to": "2026-12-25",
+     "observedAt": "2026-12-26T15:14:50.000Z"
+    },
+    {
+     "from": "2026-12-01",
+     "to": "2026-12-26",
+     "observedAt": "2026-12-27T05:33:54.000Z"
+    }
+   ],
+   "expect": [
+    {
+     "from": "2026-12-06",
+     "to": "2026-12-12",
+     "source": "SUM_OF_DAYS",
+     "orders": 280,
+     "revenue": 16620
+    }
+   ]
+  },
+  {
+   "name": "weekly report with revenue without orders in mid-week and no alternative",
+   "now": "2026-12-27T08:00:00.000Z",
+   "snapshots": [
+    {
+     "from": "2026-12-06",
+     "to": "2026-12-12",
+     "observedAt": "2026-12-15T06:00:00.000Z",
+     "patch": [
+      {
+       "day": "2026-12-09",
+       "outlets": [
+        21
+       ],
+       "orders": 0,
+       "revenue": 40
+      }
+     ]
+    }
+   ],
+   "expect": [
+    {
+     "from": "2026-12-06",
+     "to": "2026-12-12",
+     "orders": null,
+     "revenue": null,
+     "ordersReason": "NO_ELIGIBLE_SNAPSHOT",
+     "revenueReason": "NO_ELIGIBLE_SNAPSHOT"
+    }
+   ]
+  },
+  {
+   "name": "revenue without orders invalidates both",
+   "now": "2026-12-27T08:00:00.000Z",
+   "snapshots": [
+    {
+     "from": "2026-12-01",
+     "to": "2026-12-25",
+     "observedAt": "2026-12-26T15:14:50.000Z"
+    },
+    {
+     "from": "2026-12-01",
+     "to": "2026-12-26",
+     "observedAt": "2026-12-27T05:33:54.000Z",
+     "patch": [
+      {
+       "day": "2026-12-12",
+       "outlets": [
+        21
+       ],
+       "orders": 0,
+       "revenue": 40
+      }
+     ]
+    }
+   ],
+   "expect": [
+    {
+     "from": "2026-12-12",
+     "to": "2026-12-12",
+     "orders": null,
+     "revenue": null,
+     "ordersReason": "ORDERS_REVENUE_CONTRADICT",
+     "revenueReason": "ORDERS_REVENUE_CONTRADICT"
+    }
+   ]
+  },
+  {
+   "name": "a chart day with no order anywhere is unconfirmed, not zero",
+   "now": "2026-12-27T08:00:00.000Z",
+   "snapshots": [
+    {
+     "from": "2026-12-01",
+     "to": "2026-12-25",
+     "observedAt": "2026-12-26T15:14:50.000Z",
+     "patch": [
+      {
+       "day": "2026-12-18",
+       "zero": true
+      }
+     ]
+    },
+    {
+     "from": "2026-12-01",
+     "to": "2026-12-26",
+     "observedAt": "2026-12-27T05:33:54.000Z",
+     "patch": [
+      {
+       "day": "2026-12-18",
+       "zero": true
+      }
+     ]
+    }
+   ],
+   "expect": [
+    {
+     "from": "2026-12-18",
+     "to": "2026-12-18",
+     "orders": null,
+     "revenue": null,
+     "ordersReason": "UNCONFIRMED_ZERO",
+     "revenueReason": "UNCONFIRMED_ZERO"
+    }
+   ]
+  },
+  {
+   "name": "unsound, future or wrong-scope snapshots are skipped",
+   "now": "2026-12-27T08:00:00.000Z",
+   "snapshots": [
+    {
+     "from": "2026-12-01",
+     "to": "2026-12-25",
+     "observedAt": "2026-12-26T15:14:50.000Z"
+    },
+    {
+     "from": "2026-12-01",
+     "to": "2026-12-26",
+     "observedAt": "2026-12-27T05:33:54.000Z"
+    },
+    {
+     "from": "2026-12-01",
+     "to": "2026-12-26",
+     "observedAt": "2026-12-27T06:00:00.000Z",
+     "columnObservedAt": "2026-12-27T06:05:00.000Z",
+     "patch": [
+      {
+       "zero": true
+      }
+     ]
+    },
+    {
+     "from": "2026-12-01",
+     "to": "2026-12-26",
+     "observedAt": "2026-12-27T14:00:00.000Z",
+     "patch": [
+      {
+       "zero": true
+      }
+     ]
+    },
+    {
+     "from": "2026-12-01",
+     "to": "2026-12-26",
+     "observedAt": "2026-12-27T06:10:00.000Z",
+     "breakScope": true,
+     "patch": [
+      {
+       "zero": true
+      }
+     ]
+    }
+   ],
+   "expect": [
+    {
+     "from": "2026-12-13",
+     "to": "2026-12-13",
+     "source": "CHART",
+     "orders": 40,
+     "revenue": 2400
+    }
+   ]
+  },
+  {
+   "name": "an early month-to-date report is usable for older days but not for yesterday",
+   "now": "2026-12-14T08:00:00.000Z",
+   "snapshots": [
+    {
+     "from": "2026-12-01",
+     "to": "2026-12-13",
+     "observedAt": "2026-12-14T00:07:49.000Z",
+     "patch": [
+      {
+       "day": "2026-12-13",
+       "zero": true
+      }
+     ]
+    }
+   ],
+   "expect": [
+    {
+     "from": "2026-12-12",
+     "to": "2026-12-12",
+     "source": "CHART",
+     "orders": 40,
+     "revenue": 2360
+    },
+    {
+     "from": "2026-12-13",
+     "to": "2026-12-13",
+     "orders": null,
+     "revenue": null,
+     "ordersReason": "NO_ELIGIBLE_SNAPSHOT",
+     "revenueReason": "NO_ELIGIBLE_SNAPSHOT"
+    }
+   ]
+  },
+  {
+   "name": "today and yesterday before 09:30 never use a chart",
+   "now": "2026-12-27T05:20:00.000Z",
+   "snapshots": [
+    {
+     "from": "2026-12-01",
+     "to": "2026-12-27",
+     "observedAt": "2026-12-27T05:00:00.000Z"
+    }
+   ],
+   "expect": [
+    {
+     "from": "2026-12-27",
+     "to": "2026-12-27",
+     "orders": null,
+     "revenue": null,
+     "ordersReason": "DAY_NOT_READY",
+     "revenueReason": "DAY_NOT_READY"
+    },
+    {
+     "from": "2026-12-26",
+     "to": "2026-12-26",
+     "orders": null,
+     "revenue": null,
+     "ordersReason": "DAY_NOT_READY",
+     "revenueReason": "DAY_NOT_READY"
+    }
+   ]
+  },
+  {
+   "name": "2 January: 1 January is only in the seven-day chart, which is not allowed yet",
+   "now": "2027-01-02T08:00:00.000Z",
+   "snapshots": [
+    {
+     "from": "2026-12-26",
+     "to": "2027-01-01",
+     "observedAt": "2027-01-02T05:33:30.000Z"
+    },
+    {
+     "from": "2026-12-01",
+     "to": "2026-12-31",
+     "observedAt": "2027-01-02T05:34:10.000Z"
+    }
+   ],
+   "expect": [
+    {
+     "from": "2027-01-01",
+     "to": "2027-01-01",
+     "orders": null,
+     "revenue": null,
+     "ordersReason": "NO_ELIGIBLE_SNAPSHOT",
+     "revenueReason": "NO_ELIGIBLE_SNAPSHOT"
+    },
+    {
+     "from": "2026-12-31",
+     "to": "2026-12-31",
+     "source": "CHART",
+     "orders": 40,
+     "revenue": 2360
+    },
+    {
+     "from": "2026-12-26",
+     "to": "2027-01-01",
+     "source": "PERIOD_REPORT",
+     "orders": 280,
+     "revenue": 16620
+    }
+   ]
+  },
+  {
+   "name": "a week across the year boundary uses each date once from two reports",
+   "now": "2027-01-04T16:00:00.000Z",
+   "snapshots": [
+    {
+     "from": "2026-12-01",
+     "to": "2026-12-31",
+     "observedAt": "2027-01-04T15:10:00.000Z"
+    },
+    {
+     "from": "2027-01-01",
+     "to": "2027-01-03",
+     "observedAt": "2027-01-04T15:09:40.000Z"
+    },
+    {
+     "from": "2026-12-28",
+     "to": "2027-01-03",
+     "observedAt": "2027-01-04T00:00:00.000Z",
+     "patch": [
+      {
+       "day": "2027-01-03",
+       "zero": true
+      }
+     ]
+    }
+   ],
+   "expect": [
+    {
+     "from": "2026-12-28",
+     "to": "2027-01-03",
+     "source": "SUM_OF_DAYS",
+     "orders": 280,
+     "revenue": 16680
+    }
+   ]
+  },
+  {
+   "name": "in February, November and December are still found although they are no longer the previous month",
+   "now": "2027-02-03T16:00:00.000Z",
+   "snapshots": [
+    {
+     "from": "2026-11-01",
+     "to": "2026-11-30",
+     "observedAt": "2026-12-26T15:15:00.000Z"
+    },
+    {
+     "from": "2026-11-01",
+     "to": "2026-11-30",
+     "observedAt": "2026-12-27T05:34:10.000Z"
+    },
+    {
+     "from": "2026-12-01",
+     "to": "2026-12-31",
+     "observedAt": "2027-01-31T15:10:00.000Z"
+    },
+    {
+     "from": "2027-01-01",
+     "to": "2027-01-31",
+     "observedAt": "2027-02-03T15:10:00.000Z"
+    }
+   ],
+   "expect": [
+    {
+     "from": "2026-11-07",
+     "to": "2026-11-07",
+     "source": "CHART",
+     "orders": 40,
+     "revenue": 2360
+    },
+    {
+     "from": "2026-12-10",
+     "to": "2026-12-10",
+     "source": "CHART",
+     "orders": 40,
+     "revenue": 2400
+    },
+    {
+     "from": "2026-12-07",
+     "to": "2026-12-13",
+     "source": "SUM_OF_DAYS",
+     "orders": 280,
+     "revenue": 16660
+    }
+   ]
+  }
+ ]
+}

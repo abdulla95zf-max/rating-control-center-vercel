@@ -5,6 +5,9 @@ import type {AuthUser} from '../auth.ts';
 import {registerBranchSources} from './branch-registry.ts';
 import {noonScope} from './noon-ratings.ts';
 import {noonComparisonReason,withoutNoonPrevious} from './noon-observation.ts';
+import {dubaiDateOf,judgeExact,projectSnapshot,unavailable as unavailableSales} from './noon-sales-rules.ts';
+import {resolveSelected,selectSnapshots,type Query} from './noon-sales-selection.ts';
+import {composeReports,metricEvidence,noonRoster,withResolvedPrevious} from './noon-sales-report.ts';
 type Database={query(text:any,values?:any[]):Promise<{rows:any[]}>};
 const fields=new Set(["AOV", "addedToCartCount", "avarageDaWaitTime", "avarageDaWaitTimeDirection", "avarageDaWaitTimeGoal", "avarageDaWaitTimeGoalMet", "avarageEstimatedPreparationTime", "avaragePreparationTime", "averageDaWaitTime", "averagePreparationTime", "cartToOrderConversionRate", "categoryName", "charts", "chartsPrevious", "comparisonEndDate", "comparisonStartDate", "complaintIssues", "complaintsChart", "complaintsInsights", "complaintsInsightsPrevious", "conversionFunnel", "customerBaseInsights", "customerBaseInsightsPrevious", "customerInsights", "dateRange", "day", "downtimeChart", "downtimeInsights", "downtimeInsightsPrevious", "endDate", "issue", "itemName", "lapsedCustomersLast30Days", "lapsedCustomersLast60Days", "lapsedCustomersLast90Days", "lastUpdatedAt", "liveOrdersChart", "liveOrdersInsights", "liveOrdersInsightsPrevious", "lostOrders", "lostRevenue", "lostRevenueAfterAcceptance", "lostRevenueBeforeAcceptance", "lostRevenueChart", "lostRevenueInsights", "lostRevenueInsightsPrevious", "lostRevenueReasons", "mainInsights", "mainInsightsPrevious", "mealTimeSplit", "mealTimes", "menuToCartConversionRate", "menuViewsCount", "newCustomersOrdersCount", "newCustomersRevenue", "nextUpdateAt", "numberOfComplaints", "numberOfFiveStarReviews", "numberOfFourStarReviews", "numberOfLostOrders", "numberOfOneStarReviews", "numberOfOrdersCancelledAfterAcceptance", "numberOfOrdersCancelledBeforeAcceptance", "numberOfThreeStarReviews", "numberOfTwoStarReviews", "offHours", "openHours", "operationInsights", "orderCompletedCount", "ordersCount", "ordersMarkedAsReadyForPickup", "ordersWithAvoidableDaWait", "ordersWithComplaints", "ordersWithDaWait5To10Minutes", "ordersWithDaWaitLessThan5Minutes", "ordersWithDaWaitMoreThan10Minutes", "overallRating", "overallRatingPrevious", "percentage", "percentageOfFiveStarReviews", "percentageOfFourStarReviews", "percentageOfLostOrders", "percentageOfLostOrdersDirection", "percentageOfLostOrdersGoal", "percentageOfLostOrdersGoalMet", "percentageOfOffHours", "percentageOfOffHoursDirection", "percentageOfOffHoursGoal", "percentageOfOffHoursGoalMet", "percentageOfOneStarReviews", "percentageOfOrdersCancelledAfterAcceptance", "percentageOfOrdersCancelledAfterAcceptanceDirection", "percentageOfOrdersCancelledAfterAcceptanceGoal", "percentageOfOrdersCancelledAfterAcceptanceGoalMet", "percentageOfOrdersCancelledBeforeAcceptance", "percentageOfOrdersCancelledBeforeAcceptanceDirection", "percentageOfOrdersCancelledBeforeAcceptanceGoal", "percentageOfOrdersCancelledBeforeAcceptanceGoalMet", "percentageOfOrdersMarkedAsReadyForPickup", "percentageOfOrdersMarkedAsReadyForPickupDirection", "percentageOfOrdersMarkedAsReadyForPickupGoal", "percentageOfOrdersMarkedAsReadyForPickupGoalMet", "percentageOfOrdersWithComplaints", "percentageOfOrdersWithComplaintsDirection", "percentageOfOrdersWithComplaintsGoal", "percentageOfOrdersWithComplaintsGoalMet", "percentageOfOrdersWithDaWait5To10Minutes", "percentageOfOrdersWithDaWaitLessThan5Minutes", "percentageOfOrdersWithDaWaitMoreThan10Minutes", "percentageOfThreeStarReviews", "percentageOfTwoStarReviews", "price", "quantity", "ratingsInsights", "returningCustomersOrdersCount", "returningCustomersRevenue", "revenue", "salesInsights", "startDate", "timeOfDay", "topSellingItems", "totalHours", "totalOrders"]);
 const itemFields=new Set(['itemName','categoryName','price','quantity','revenue']);
@@ -42,19 +45,68 @@ export function validateNoonPerformance(value:any){
  const period={startDate:p.startDate,endDate:p.endDate,comparisonStartDate:reports[0].dashboard.comparisonStartDate,comparisonEndDate:reports[0].dashboard.comparisonEndDate},comparisonReason=noonComparisonReason(value.observedAt,period);
  return {version:1,observedAt:value.observedAt,period,comparisonReason,reports:comparisonReason===null?reports:reports.map((r:any)=>({...r,dashboard:withoutNoonPrevious(r.dashboard)}))};
 }
-async function loadReport(db:Database=authDatabase(),period?:{startDate:string;endDate:string}):Promise<any>{
+const columns=`id::text AS id,period_from::text AS "from",period_to::text AS "to",observed_at,created_at,payload`;
+const isoDate=(v:any)=>typeof v==='string'&&/^\d{4}-\d\d-\d\d$/.test(v)&&Number.isFinite(Date.parse(v))&&new Date(v).toISOString().slice(0,10)===v;
+/** A saved report's comparison follows the same source rules as its own figures. If they cannot be read,
+ * the report is still shown and the comparison is unavailable. */
+async function comparedByRules(query:Query,snapshot:any,now:number){
+ if(snapshot.comparisonReason!==null)return snapshot;
+ const from=snapshot.period.comparisonStartDate,to=snapshot.period.comparisonEndDate;
  try{
-  const result=await db.query({text:period?'SELECT payload FROM noon_performance_snapshots WHERE period_from=$1 AND period_to=$2 ORDER BY observed_at DESC,created_at DESC,id DESC LIMIT 1':'SELECT payload FROM noon_performance_snapshots WHERE period_to-period_from=6 ORDER BY period_to DESC,observed_at DESC,created_at DESC,id DESC LIMIT 1',values:period?[period.startDate,period.endDate]:[],query_timeout:5000});
+  const selection=await selectSnapshots(query,[[from,to]],noonRoster,now);
+  return withResolvedPrevious(snapshot,selection,resolveSelected(selection,from,to,noonRoster,now),now);
+ }catch{return withResolvedPrevious(snapshot,null,unavailableSales('SOURCE_READ_FAILED'),now);}
+}
+/**
+ * A period that includes today keeps the newest report as saved. A completed period is shown from the newest
+ * report only if that report is trustworthy for both orders and revenue; otherwise each comes from the next
+ * valid source, or is unavailable. Read only.
+ */
+async function completedSnapshot(db:Database,row:any,now:number){
+ const payload=row.payload,from=row.from??payload?.period?.startDate,to=row.to??payload?.period?.endDate;
+ if(!isoDate(from)||!isoDate(to)||from>to||to>=dubaiDateOf(now))return validateNoonPerformance(payload);
+ const id=String(row.id??''),observedAt=new Date(row.observed_at??payload?.observedAt).getTime();
+ const newest=judgeExact(projectSnapshot({id,from,to,observedAt,createdAt:new Date(row.created_at??observedAt).getTime(),payload}),noonRoster,now);
+ let saved:any=null,invalid:unknown=null;
+ try{saved=validateNoonPerformance(payload);}catch(error){invalid=error;}
+ const query:Query=async(text,values)=>(await db.query({text,values,query_timeout:5000})).rows;
+ if(saved&&newest.orders.state==='AVAILABLE'&&newest.revenue.state==='AVAILABLE')return comparedByRules(query,saved,now);
+ const first=payload?.reports?.[0]?.dashboard,cs=first?.comparisonStartDate,ce=first?.comparisonEndDate;
+ const comparison=isoDate(cs)&&isoDate(ce)&&cs<=ce&&ce<from&&(Date.parse(ce)-Date.parse(cs))/86_400_000<90;
+ const periods:[string,string][]=[[from,to],...(comparison?[[cs,ce] as [string,string]]:[])];
+ const selection=await selectSnapshots(query,periods,noonRoster,now);
+ const current=resolveSelected(selection,from,to,noonRoster,now),previous=comparison?resolveSelected(selection,cs,ce,noonRoster,now):null;
+ const {orders,revenue}=current,evidence={orders:metricEvidence(orders),revenue:metricEvidence(revenue)};
+ // One older exact report that is valid for both metrics is shown whole, with all its own metrics.
+ if(orders.state==='AVAILABLE'&&revenue.state==='AVAILABLE'&&['DAILY_REPORT','PERIOD_REPORT'].includes(current.source!)&&current.snapshotIds?.length===1){
+  const chosen=current.snapshotIds[0]!,found=chosen===id?payload:(await query('SELECT payload FROM noon_performance_snapshots WHERE id=$1::uuid',[chosen]))[0]?.payload;
+  let whole:any=null;try{whole=validateNoonPerformance(found);}catch{/* other metrics unreadable: fall through to sales only */}
+  if(whole)return comparedByRules(query,{...whole,evidence},now);
+ }
+ // Nothing can stand in for a report that is unreadable and has no usable sales source.
+ if(invalid&&orders.state!=='AVAILABLE'&&revenue.state!=='AVAILABLE')throw invalid;
+ const used=[orders.observedAt,revenue.observedAt].filter((x):x is string=>typeof x==='string').sort().at(-1)??new Date(observedAt).toISOString();
+ const period={startDate:from,endDate:to,comparisonStartDate:comparison?cs:null,comparisonEndDate:comparison?ce:null};
+ return {version:1,observedAt:used,period,comparisonReason:noonComparisonReason(used,period),
+  reports:composeReports({selection,now,period,current,previous}),
+  evidence:{...evidence,composed:true,previousOrders:previous&&metricEvidence(previous.orders),previousRevenue:previous&&metricEvidence(previous.revenue)}};
+}
+async function loadReport(db:Database=authDatabase(),period?:{startDate:string;endDate:string},now=Date.now()):Promise<any>{
+ try{
+  const result=await db.query({text:period?`SELECT ${columns} FROM noon_performance_snapshots WHERE period_from=$1 AND period_to=$2 ORDER BY observed_at DESC,created_at DESC,id DESC LIMIT 1`:`SELECT ${columns} FROM noon_performance_snapshots WHERE period_to-period_from=6 ORDER BY period_to DESC,observed_at DESC,created_at DESC,id DESC LIMIT 1`,values:period?[period.startDate,period.endDate]:[],query_timeout:5000});
   const sessionHealth=await readNoonSessionHealth(db);
   if(!result.rows.length)return {state:'EMPTY',snapshot:null,errorCode:null,sessionHealth};
-  return {state:'SUCCESS',snapshot:validateNoonPerformance(result.rows[0].payload),errorCode:null,sessionHealth};
+  return {state:'SUCCESS',snapshot:await completedSnapshot(db,result.rows[0],now),errorCode:null,sessionHealth};
  }catch(error:any){if(error?.code==='42P01')return {state:'EMPTY',snapshot:null,errorCode:null};return {state:'ERROR',snapshot:null,errorCode:'PERFORMANCE_READ_FAILED'};}
 }
+/** A reason describes all 22 outlets, so a partial scope only learns that a value was not confirmed. */
+const withoutReasons=(evidence:any)=>Object.fromEntries(Object.entries(evidence).map(([key,v]:[string,any])=>[key,v&&typeof v==='object'?{...v,reason:v.reason?'NOT_CONFIRMED':null}:v]));
 export function restrictNoonPerformance(data:any,allowed:Set<string>){
  if(data.state!=='SUCCESS'||!data.snapshot)return data;
  const all=data.snapshot.reports,stores=all.filter((r:any)=>r.scope==='STORE'&&allowed.has(r.outletCode));
  const brands=all.filter((r:any)=>r.scope==='BRAND'&&Object.entries(noonScope).filter(([,e])=>e.restaurantId===r.restaurantId).every(([code])=>allowed.has(code)));
- return {...data,snapshot:{...data.snapshot,reports:[...brands,...stores],storeCount:stores.length}};
+ const full=stores.length===all.filter((r:any)=>r.scope==='STORE').length;
+ return {...data,snapshot:{...data.snapshot,reports:[...brands,...stores],storeCount:stores.length,...(!full&&data.snapshot.evidence?{evidence:withoutReasons(data.snapshot.evidence)}:{})}};
 }
 export async function scopeNoonPerformance(data:any,user:AuthUser,register=registerBranchSources){
  if(data.state!=='SUCCESS'||!data.snapshot)return data;
@@ -66,4 +118,4 @@ export async function scopeNoonPerformance(data:any,user:AuthUser,register=regis
  return restrictNoonPerformance(data,new Set(allowed.map((r:any)=>r.outletCode)));
 }
 
-export function readNoonPerformance(db:Database=authDatabase(),period?:{startDate:string;endDate:string}):Promise<any>{return reportRead(db,reportKey('noon-performance',period),()=>loadReport(db,period),300_000);}
+export function readNoonPerformance(db:Database=authDatabase(),period?:{startDate:string;endDate:string},now?:number):Promise<any>{return reportRead(db,reportKey('noon-performance',period),()=>loadReport(db,period,now),300_000);}

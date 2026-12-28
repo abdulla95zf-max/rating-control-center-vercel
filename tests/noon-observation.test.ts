@@ -12,6 +12,8 @@ const previousKeys=(value:unknown)=>JSON.stringify(value).match(/"[A-Za-z]*Previ
 const period={from:'2026-11-23',to:'2026-11-29',previousFrom:'2026-11-16',previousTo:'2026-11-22'};
 const noonData=(observedAt:unknown)=>({state:'SUCCESS',snapshot:{observedAt,period:{startDate:period.from,endDate:period.to,comparisonStartDate:period.previousFrom,comparisonEndDate:period.previousTo},reports:[{scope:'STORE',restaurantId:'r',outletCode:'o',storeName:'Synthetic',dashboard:{startDate:period.from,endDate:period.to,comparisonStartDate:period.previousFrom,comparisonEndDate:period.previousTo,salesInsights:{mainInsights:{revenue:500,ordersCount:40},mainInsightsPrevious:{revenue:900,ordersCount:60}},customerInsights:{},operationInsights:{mainInsights:{lostOrders:1},mainInsightsPrevious:{lostOrders:7}}}}]}});
 
+// @ts-ignore synthetic full-scope payloads
+import {roster,payload as noonPayload} from './fixtures/noon-sales/fixture-tools.mjs';
 test('observation uses the Dubai midnight boundary of each period and treats bad times as unknown',()=>{
  assert.equal(noonObservation('2026-11-29T19:59:59.999Z','2026-11-29'),'BEFORE_PERIOD_END');
  assert.equal(noonObservation('2026-11-29T20:00:00.000Z','2026-11-29'),'AFTER_PERIOD_END');
@@ -52,22 +54,22 @@ test('Keeta Growth does not apply the Noon observation rule',async()=>{
  assert.equal(row.eligible,true);assert.equal(row.delta,-400);
 });
 test('each weekly trend point is judged by its own observation; Keeta and Talabat points are untouched',async()=>{
- const pg=new PGlite();await pg.exec(`CREATE TABLE noon_performance_snapshots(period_from date,period_to date,observed_at timestamptz,created_at timestamptz,id text,payload jsonb);
+ const pg=new PGlite();await pg.exec(`CREATE TABLE noon_performance_snapshots(period_from date,period_to date,observed_at timestamptz,created_at timestamptz,id uuid,payload jsonb);
  CREATE TABLE keeta_performance_snapshots(period_from date,period_to date,observed_at timestamptz,run_id text,account_key text,payload jsonb);`);
  const windows=trendWindows(period.to);
  // week 0 after end; week 1 missing time; week 2 (the previous side) observed on its last day; week 3 after end.
  const times=[addDays(windows[0]!.to,1)+'T08:00:00.000Z',undefined,windows[2]!.to+'T19:00:00.000Z',addDays(windows[3]!.to,1)+'T08:00:00.000Z'];
  for(const [i,w] of windows.entries()){
-  const payload={observedAt:times[i],reports:[{scope:'STORE',restaurantId:'r',outletCode:'o',dashboard:{startDate:w.from,endDate:w.to,salesInsights:{mainInsights:{revenue:300,ordersCount:30}}}}]};
-  await pg.query('INSERT INTO noon_performance_snapshots VALUES($1,$2,$3,$3,$4,$5)',[w.from,w.to,'2026-12-01T00:00Z','n'+i,JSON.stringify(payload)]);
+  const saved={...noonPayload({from:w.from,to:w.to,observedAt:times[i]??w.to+'T00:00:00.000Z'}),observedAt:times[i]};
+  await pg.query('INSERT INTO noon_performance_snapshots VALUES($1,$2,$3,$3,$4,$5)',[w.from,w.to,times[i]??'2026-11-20T00:00:00Z','00000000-0000-4000-8000-00000000000'+i,JSON.stringify(saved)]);
   await pg.query('INSERT INTO keeta_performance_snapshots VALUES($1,$2,$3,$4,$5,$6)',[w.from,w.to,w.to+'T01:00Z','k'+i,'a',JSON.stringify({periodFrom:w.from,periodTo:w.to,shops:[{shopId:'1',business:{shop_income:100,shop_valid_order_num:25}}]})]);
  }
  const talabat={platform:'talabat',state:'EMPTY',rows:[]};
- const input={platforms:[talabat,{platform:'keeta',state:'SUCCESS',period,rows:[{identity:'KEETA;1',accountKey:'a'}]},{platform:'noon',state:'SUCCESS',period,rows:[{identity:'NOON;r;o',eligible:true,period,current:{sales:300,orders:30},previous:{sales:300,orders:30}}]}]};
+ const input={platforms:[talabat,{platform:'keeta',state:'SUCCESS',period,rows:[{identity:'KEETA;1',accountKey:'a'}]},{platform:'noon',state:'SUCCESS',period,rows:[{identity:'NOON;'+roster[0]!.join(';'),eligible:true,period,current:{sales:300,orders:30},previous:{sales:300,orders:30}}]}]};
  const result:any=await attachSnapshotTrends(input,{query:(q:any)=>pg.query(q.text,q.values)});
  const noon=result.platforms[2].rows[0].trend.weeks;
  assert.deepEqual(noon.map((w:any)=>w.complete),[true,false,false,true]);
- assert.deepEqual(noon.map((w:any)=>w.reason??null),[null,'OBSERVATION_TIME_UNKNOWN','OBSERVED_BEFORE_PERIOD_END',null]);
+ assert.deepEqual(noon.map((w:any)=>w.reason??null),[null,'METRICS_MISSING','METRICS_MISSING',null]);
  assert.equal(noon[2].sales,null);assert.equal(noon[2].orders,null);assert.equal(noon[2].basket,null);
  assert.deepEqual(result.platforms[1].rows[0].trend.weeks.map((w:any)=>w.complete),[true,true,true,true]);
  assert.equal(result.platforms[0],talabat);
