@@ -1,9 +1,30 @@
 /* Display names only. Persisted branch IDs, scope keys and source names stay stable. */
 (() => {
  const brand=value=>String(value??'').replace(/^Marwareed$/i,'Morwarid');
- // Owner-approved 2026-12-26 for these two Talabat stores only. Matched by platform and source store ID, never by name.
- const approvedStores={'1125665':{brand:'Kabab Al Sham',branch:'Fujairah'},'1125666':{brand:'FRB Shawarma',branch:'Fujairah'}};
- const approved=(platform,id)=>{const key=String(id??'').replace(/^TB_AE;/,'');return platform==='talabat'&&Object.hasOwn(approvedStores,key)?approvedStores[key]:null;};
+ // Owner-approved stores of one physical branch, matched by platform and source store ID, never by name. Display and
+ // grouping only: registry records, branch keys and access grants stay separate. T=Talabat, K=Keeta, N=Noon, D=Deliveroo.
+ const approvedStores={};
+ const approve=(brand,branch,ids)=>{for(const [platform,id] of Object.entries(ids))approvedStores[platform+':'+id]={brand,branch};};
+ // 2026-12-26
+ approve('Kabab Al Sham','Fujairah',{talabat:'1125665',keeta:'1644310820'});
+ approve('FRB Shawarma','Fujairah',{talabat:'1125666'});
+ // 2026-12-28 registry review
+ approve('Kabab Al Sham','Aweer',{talabat:'781834',keeta:'1644314388',deliveroo:'778123'});
+ approve('FRB Shawarma','RAK',{talabat:'1121255',keeta:'1644394256'});
+ approve('FRB Shawarma','Barsha',{talabat:'804081',keeta:'1644321538'});
+ approve('FRB Shawarma','Hoshi',{talabat:'1121178',keeta:'1644329671'});
+ approve('FRB Shawarma','Qusais',{talabat:'797217',keeta:'1644365349'});
+ approve('FRB Shawarma','AbuDhabi',{talabat:'1103122'});
+ approve('FRB Kabab','Ajman',{talabat:'729488',keeta:'1644169480',noon:'FRBKBBIEQF',deliveroo:'621379'});
+ approve('FRB Kabab','RAK',{talabat:'756155',keeta:'1644331248'});
+ approve('FRB Kabab','Hoshi',{talabat:'729487',keeta:'1644199440',noon:'FRBKBB74GE'});
+ approve('FRB Kabab','Umm Al Daman',{talabat:'765997',keeta:'1644175437',noon:'FRBKBBS0X9'});
+ approve('Kabab Fareej','Muteena',{talabat:'618588',keeta:'1644184423',noon:'KBBLFRSTOG',deliveroo:'621369'});
+ approve('Taazaa Mumbai','Nahda',{talabat:'802130',keeta:'1644311496'});
+ approve('Taazaa Mumbai','RAK',{talabat:'1110120',keeta:'1644335495'});
+ // Source IDs arrive bare or prefixed (TB_AE;, KEETA;, NOON;restaurant;outlet, DELIVEROO;org;store).
+ const sourceKey=(platform,id)=>platform+':'+String(id??'').split(';').pop();
+ const approved=(platform,id)=>{const key=sourceKey(platform,id);return Object.hasOwn(approvedStores,key)?approvedStores[key]:null;};
  // Owner-confirmed relocation: this Keeta store kept its ID and moved on this Dubai calendar day. Its past belongs to the old location.
  const relocations={'1644329430':{brand:'FRB Shawarma',before:'Aweer',after:'Fujairah',date:'2026-11-01'}};
  const relocated=(platform,id)=>{const key=String(id??'').replace(/^KEETA;/,'');return platform==='keeta'&&Object.hasOwn(relocations,key)?relocations[key]:null;};
@@ -20,6 +41,10 @@
  const store=(platform,id,period)=>{const move=relocated(platform,id);return move?locationIn(move,period):approved(platform,id)?.branch??null;};
  // Explains a period which holds days from both locations; null otherwise.
  const relocationNote=(platform,id,period)=>{const move=relocated(platform,id);return move&&locationIn(move,period)===move.before+' → '+move.after?`${move.brand} moved from ${move.before} to ${move.after} on ${move.date}. Earlier dates in this view belong to ${move.before}.`:null;};
+ // Which approved physical branch this store belongs to; null when no owner decision covers it.
+ // The historical Aweer store is grouped with the relocated Keeta store's days there; its saved name is already Aweer.
+ const historical={'talabat:797212':'FRB Shawarma|Aweer'};
+ const group=(platform,id,period)=>{const name=store(platform,id,period);return name?(approved(platform,id)??relocated(platform,id)).brand+'|'+name:historical[sourceKey(platform,id)]??null;};
  // For views that show saved names: changes only the approved stores and the approved short name of Kabab Mahaleey.
  const source=(value,platform,id,period)=>{const text=String(value??'').replace(/^\s*Kabab\s+Mahaleey\s+Restaurant\b/i,'Kabab Mahaleey'),name=store(platform,id,period);return name?(approved(platform,id)??relocated(platform,id)).brand+(/[—–]/.test(text)?' — ':', ')+name:text;};
  const branch=(value,brandName='')=>{
@@ -27,10 +52,10 @@
   // Source-specific Shawarma names; display aliases never change persisted access keys.
   if(/^FRB\s+Shawarma$/i.test(String(brandName).trim())){
    if(key==='ajman al hamidiya')return 'Ajman';
-   if(['qusais kitchen','al qusais industrial area 1'].includes(key))return 'Al Qusais Industrial Area 1';
+   if(['qusais','al qusais','qusais kitchen','al qusais industrial area 1'].includes(key))return 'Qusais';
   }
   // This Taazaa Mumbai branch moved from Qusais to Nahda; its source name remains historical.
-  if(/^Taazaa\s+Mumbai$/i.test(String(brandName).trim())&&key==='al qusais industrial area 1')return 'Al Nahda';
+  if(/^Taazaa\s+Mumbai$/i.test(String(brandName).trim())&&['al qusais industrial area 1','al nahda'].includes(key))return 'Nahda';
   // User confirmed these two source labels identify the same FRB Kabab branch.
   if(/^FRB\s+Kabab$/i.test(String(brandName).trim())&&key==='al warqa 3')return 'Al Warqa';
   if(/^(?:aweer )?ras al khor industrial area ?3$/.test(key)||key==='aweer')return 'Aweer';
@@ -43,5 +68,5 @@
   return original;
  };
  const full=(value,platform,id)=>{const text=source(value,platform,id),split=text.match(/^(.+?)\s+[—–]\s+(.+)$/);return split?brand(split[1])+' — '+branch(split[2],split[1]):text.replace(/^Marwareed\b/i,'Morwarid');};
- globalThis.BranchLabels={brand,branch,full,store,source,relocated:(platform,id)=>Boolean(relocated(platform,id)),relocationNote,today};
+ globalThis.BranchLabels={brand,branch,full,store,group,source,relocated:(platform,id)=>Boolean(relocated(platform,id)),relocationNote,today};
 })();

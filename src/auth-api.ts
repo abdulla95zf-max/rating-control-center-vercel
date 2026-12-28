@@ -38,7 +38,10 @@ export function createAccessOptionsHandler(env:NodeJS.ProcessEnv=process.env,fet
   for(const row of result.ratings){const record=registry.get(`rating:${row.platform}\0${row.storeIdentityKey}`),key=record?.id+'\0'+row.platform;if(!record)continue;stores.set(record.id,(stores.get(record.id)??0)+1);if(branchLabels.relocated(row.platform,row.storeIdentityKey))moved.set(record.id,`${branchLabels.store(row.platform,row.storeIdentityKey,branchLabels.today())} (formerly ${branchLabels.branch(record.branch,record.brand)})`);names.set(key,(names.get(key)??new Set()).add(branchLabels.store(row.platform,row.storeIdentityKey)));}
   const displayBranch=(id:string)=>{for(const platform of ['talabat','keeta']){const found=[...names.get(id+'\0'+platform)??[]];if(found.length===1&&found[0])return {displayBranch:found[0]};}return moved.has(id)&&stores.get(id)===1?{displayBranch:moved.get(id)}:{};};
   const brands=[...new Set(identities.map(item=>item.brand))].sort((a,b)=>a.localeCompare(b));
-  const branches=identities.map(item=>({key:item.id,brand:item.brand,branch:item.branch,label:item.displayName,active:item.active,...displayBranch(item.id)})).sort((a,b)=>a.label.localeCompare(b.label));
+  const named=identities.map(item=>({key:item.id,brand:item.brand,branch:item.branch,label:item.displayName,active:item.active,...displayBranch(item.id)}));
+  const shown=(item:(typeof named)[number])=>item.brand+'\0'+('displayBranch'in item?item.displayBranch:branchLabels.branch(item.branch,item.brand)),uses=new Map<string,number>();
+  for(const item of named)uses.set(shown(item),(uses.get(shown(item))??0)+1);
+  const branches=named.map(item=>uses.get(shown(item))!>1?{...item,displayBranch:`${shown(item).split('\0')[1]} (saved as ${item.branch})`}:item).sort((a,b)=>a.label.localeCompare(b.label));
   return send(response,200,{brands,branches,canSetFeatureAccess:user.isOwner,features:user.isOwner?featureCatalog:[]});
  }catch{return send(response,503,{error:'Access options are temporarily unavailable'});}};
 }

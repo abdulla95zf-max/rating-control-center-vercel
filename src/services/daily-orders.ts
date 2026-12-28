@@ -17,12 +17,12 @@ export function assemble(date:string,roster:Entry[],series:(Pick<OrderSeries,'ke
   const usable=p?.complete;
   values.set(s.key,usable&&typeof p.orders==='number'&&Number.isSafeInteger(p.orders)&&p.orders>=0?p.orders:null);
  }
- const branches=new Map<string,{brand:string,branch:string,sources:Map<number,string[]>}>();
+ const branches=new Map<string,{record:string,group:string|null,brand:string,branch:string,sources:Map<number,string[]>}>();
  // One record is one physical branch: its approved store names the row for every platform on it.
- const approvedNames=new Map<string,{platform:string,name:string}>();
+ const approvedNames=new Map<string,{platforms:Set<string>,name:string}>();
  for(const r of roster){
   const platform=emergencySourceTypes[r.source_type as keyof typeof emergencySourceTypes],name=platform&&r.source_id&&!labels.relocated(platform,r.source_id)?labels.store(platform,r.source_id):null;
-  if(name)approvedNames.set(r.id,{platform,name});
+  if(name)approvedNames.set(r.id,{platforms:new Set([...approvedNames.get(r.id)?.platforms??[],platform]),name});
  }
  for(const r of roster){
   const platform=emergencySourceTypes[r.source_type as keyof typeof emergencySourceTypes];
@@ -30,16 +30,18 @@ export function assemble(date:string,roster:Entry[],series:(Pick<OrderSeries,'ke
   if(!platform||!r.source_id)continue;
   // Another store of the approved store's own platform keeps the saved name, so neither value is suppressed.
   // A relocated store moves alone, by report date: other sources on its old record stay at the old location.
-  const shared=approvedNames.get(r.id),approved=labels.store(platform,r.source_id,date)??(shared&&shared.platform!==platform?shared.name:null),key=r.id+'\0'+(approved??'');
+  const shared=approvedNames.get(r.id),approved=labels.store(platform,r.source_id,date)??(shared&&!shared.platforms.has(platform)?shared.name:null),key=r.id+'\0'+(approved??'');
   let b=branches.get(key);
-  if(!b)branches.set(key,b={brand:labels.brand(r.brand),branch:approved??labels.branch(r.branch,r.brand),sources:new Map()});
+  if(!b)branches.set(key,b={record:r.id,group:null,brand:labels.brand(r.brand),branch:approved??labels.branch(r.branch,r.brand),sources:new Map()});
+  b.group??=labels.group(platform,r.source_id,date);
   const i=platforms.indexOf(platform);
   b.sources.set(i,[...b.sources.get(i)??[],platform+':'+r.source_id]);
  }
- // Same approved display name shares a row, unless one platform has two separate stores there.
+ // Two records share a row only for one owner-approved branch, never for a matching name alone, and never when
+ // one platform has two separate stores there.
  const rows=new Map<string,{brand:string,branch:string,sources:Map<number,string[]>}[]>();
  for(const b of branches.values()){
-  const key=b.brand+'\0'+b.branch,list=rows.get(key)??[];
+  const key=b.brand+'\0'+b.branch+'\0'+(b.group??b.record),list=rows.get(key)??[];
   const target=list.find(row=>![...b.sources.keys()].some(i=>row.sources.has(i)));
   if(target)for(const [i,ids] of b.sources)target.sources.set(i,ids);else list.push(b);
   rows.set(key,list);

@@ -16,8 +16,9 @@
    const common=Object.keys(signals).map(code=>({code,count:affected.filter(r=>{
     const d=r.diagnosis;return d?.state==='EVIDENCE'&&d.date===asOf&&d.baselineFrom===r.baselineFrom&&d.baselineTo===r.baselineTo&&[d.primary,...(d.supporting||[])].some(s=>s?.code===code);
    }).length})).filter(s=>s.count>=2&&s.count*2>=affected.length).sort((a,b)=>b.count-a.count||Object.keys(signals).indexOf(a.code)-Object.keys(signals).indexOf(b.code));
-   const branches=new Set(affected.map(r=>r.branchKey));
-   const otherPlatforms=[...new Set(safe.filter(r=>r.brand===brand&&r.platform!==platform&&r.asOf===asOf&&r.state==='EMERGENCY'&&branches.has(r.branchKey)).map(r=>r.platform))].sort();
+   // groupKey joins the separate records of one approved branch; branchKey stays the access identity.
+   const physical=r=>r.groupKey||r.branchKey,branches=new Set(affected.map(physical));
+   const otherPlatforms=[...new Set(safe.filter(r=>r.brand===brand&&r.platform!==platform&&r.asOf===asOf&&r.state==='EMERGENCY'&&branches.has(physical(r))).map(r=>r.platform))].sort();
    groups.push({key,brand,platform,date:asOf,affected:affected.map(r=>({key:r.key,name:r.name,branchKey:r.branchKey,startDate:r.startDate,baselineFrom:r.baselineFrom,baselineTo:r.baselineTo})),eligible:eligible.length,excluded:sameScope.length-eligible.length,common,otherPlatforms});
   }
   return groups.sort((a,b)=>b.affected.length-a.affected.length||a.brand.localeCompare(b.brand)||a.platform.localeCompare(b.platform)||b.date.localeCompare(a.date));

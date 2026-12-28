@@ -14,10 +14,10 @@ test('Shawarma aliases join authorized platform ratings in exports without chang
  const source=fs.readFileSync('public/app.js','utf8'),c=vm.createContext({});
  vm.runInContext(fs.readFileSync('public/branch-labels.js','utf8'),c);
  vm.runInContext(source.slice(source.indexOf('const brandRules'),source.indexOf('const severity'))+';globalThis.identify=storeIdentity;globalThis.group=groupCloudRows',c);
- const rows=[{platform:'talabat',storeName:'FRB Shawarma — Ajman, Al Hamidiya',rating:3.7},{platform:'keeta',storeName:'FRB Shawarma — Ajman',rating:4.1},{platform:'talabat',storeName:'FRB Shawarma — Al Qusais Industrial Area 1',rating:4.2},{platform:'keeta',storeName:'FRB Shawarma — Qusais Kitchen',rating:4.2}];
+ const rows=[{platform:'talabat',storeName:'FRB Shawarma — Ajman, Al Hamidiya',rating:3.7},{platform:'keeta',storeName:'FRB Shawarma — Ajman',rating:4.1},{platform:'talabat',storeName:'FRB Shawarma — Qusais',rating:4.2},{platform:'keeta',storeName:'FRB Shawarma — Qusais Kitchen',rating:4.2}];
  const merged=c.group(rows),report=api.fromGroups(merged);
  assert.equal(report.rows.length,2);assert.deepEqual(Array.from(report.rows[0].values),[3.7,4.1]);assert.deepEqual(Array.from(report.rows[1].values),[4.2,4.2]);
- assert.equal(report.rows[0].branch,'FRB Shawarma — Ajman');assert.equal(report.rows[1].branch,'FRB Shawarma — Al Qusais Industrial Area 1');
+ assert.equal(report.rows[0].branch,'FRB Shawarma — Ajman');assert.equal(report.rows[1].branch,'FRB Shawarma — Qusais');
  for(const row of rows)assert.equal(c.identify(row).key,branchIdentity(row.storeName).key);
  assert.equal(c.identify({storeName:'Kabab Fareej — Qusais Kitchen'}).branch,'Qusais Kitchen');
  assert.equal(c.BranchLabels.full('FRB Shawarma — Ajman, Al Hamidiya'),'FRB Shawarma — Ajman');
@@ -29,11 +29,11 @@ function entries(data:Uint8Array){const result=new Map<string,string>();const vi
 test('only relocated Taazaa Mumbai Qusais displays as Nahda and joins its other platform without changing persisted keys',()=>{
  const source=fs.readFileSync('public/app.js','utf8'),c=vm.createContext({});vm.runInContext(fs.readFileSync('public/branch-labels.js','utf8'),c);
  vm.runInContext(source.slice(source.indexOf('const brandRules'),source.indexOf('const severity'))+';globalThis.identify=storeIdentity;globalThis.group=groupCloudRows',c);
- const rows=[{platform:'talabat',storeName:'Taazaa Mumbai — Al Qusais Industrial Area 1',rating:4.1},{platform:'keeta',storeName:'Taazaa Mumbai — Al Nahda',rating:null}];
- const result=c.group(rows),report=api.fromGroups(result);assert.equal(result.length,1);assert.equal(report.rows[0].branch,'Taazaa Mumbai — Al Nahda');assert.deepEqual(Array.from(report.rows[0].values),[4.1,null]);
+ const rows=[{platform:'talabat',storeName:'Taazaa Mumbai — Al Qusais Industrial Area 1',rating:4.1},{platform:'keeta',storeName:'Taazaa Mumbai — Nahda',rating:null}];
+ const result=c.group(rows),report=api.fromGroups(result);assert.equal(result.length,1);assert.equal(report.rows[0].branch,'Taazaa Mumbai — Nahda');assert.deepEqual(Array.from(report.rows[0].values),[4.1,null]);
  for(const row of rows)assert.equal(c.identify(row).key,branchIdentity(row.storeName).key);
- for(const brand of ['Kabab Fareej','FRB Shawarma','FRB Kabab','Kabab Al Sham'])assert.equal(c.identify({storeName:brand+' — Al Qusais Industrial Area 1'}).branch,'Al Qusais Industrial Area 1');
- assert.equal(c.BranchLabels.full('Taazaa Mumbai — Al Qusais Industrial Area 1'),'Taazaa Mumbai — Al Nahda');assert.equal(c.identify({storeName:'Taazaa Mumbai — Al Qusais'}).branch,'Al Qusais');
+ for(const brand of ['Kabab Fareej','FRB Shawarma','FRB Kabab','Kabab Al Sham'])assert.equal(c.identify({storeName:brand+' — Al Qusais Industrial Area 1'}).branch,brand==='FRB Shawarma'?'Qusais':'Al Qusais Industrial Area 1');
+ assert.equal(c.BranchLabels.full('Taazaa Mumbai — Al Qusais Industrial Area 1'),'Taazaa Mumbai — Nahda');assert.equal(c.identify({storeName:'Taazaa Mumbai — Al Qusais'}).branch,'Al Qusais');
 });
 test('selected platform export preserves visible row order, filters and missing ratings',()=>{const r=api.fromGroups([...groups].reverse(),{platform:'keeta',brand:'Morwarid',status:'WARNING',search:'RAK',generatedAt:'2026-10-06T06:00:00Z'});assert.equal(r.rows[0].branch,groups[1]!.displayName);assert.equal(r.rows[0].values[0],4.2);assert.equal(r.rows[1].values[0],null);assert.equal(r.columns.length,2);assert.ok(r.filters.includes('Morwarid'));assert.equal(r.observedAt,'2026-10-06T05:00:00.000Z');});
 

@@ -150,12 +150,12 @@ test('the relocated Keeta store is named by date, in Dubai days, and spanning pe
 });
 test('Daily Orders puts Keeta 1644329430 and Talabat 1125666 in one Fujairah row with the December values',()=>database(async db=>{
  await registerBranchSources([{sourceType:'performance:keeta',sourceId:moved,storeName:movedName},{sourceType:'performance:talabat',sourceId:'797212',storeName:movedName},{sourceType:'performance:talabat',sourceId:'1125666',storeName:'FRB Shawarma, Al Taween'},
-  {sourceType:'performance:keeta',sourceId:'500',storeName:'Kabab Al Sham - Aweer'},{sourceType:'performance:talabat',sourceId:'501',storeName:'Kabab Al Sham, Ras Al Khor Industrial Area 3'}]);
+  {sourceType:'performance:keeta',sourceId:'1644314388',storeName:'Kabab Al Sham - Aweer'},{sourceType:'performance:talabat',sourceId:'781834',storeName:'Kabab Al Sham, Ras Al Khor Industrial Area 3'}]);
  const dump=async()=>JSON.stringify([(await db.query('SELECT * FROM dashboard_branches ORDER BY id')).rows,(await db.query('SELECT source_type,source_id,branch_id,source_name FROM dashboard_branch_sources ORDER BY 1,2')).rows]),before=await dump();
  const roster=(await db.query<any>("SELECT b.id,b.brand,b.branch_name AS branch,s.source_type,s.source_id FROM dashboard_branches b JOIN dashboard_branch_sources s ON s.branch_id=b.id WHERE b.active ORDER BY b.brand,b.branch_name,b.id")).rows;
  const on=(date:string,keeta:number,talabat:number|null)=>{
   const p=(key:string,orders:number|null)=>({...order(key,orders),points:[{...order(key,orders).points[0]!,date}]});
-  return [roster,[...roster].reverse()].map(rows=>assemble(date,rows,[p('keeta:'+moved,keeta),p('talabat:1125666',talabat),p('talabat:797212',null),p('keeta:500',8),p('talabat:501',2)]));
+  return [roster,[...roster].reverse()].map(rows=>assemble(date,rows,[p('keeta:'+moved,keeta),p('talabat:1125666',talabat),p('talabat:797212',null),p('keeta:1644314388',8),p('talabat:781834',2)]));
  };
  const sham=['Kabab Al Sham','Aweer',2,8,null];
  for(const [date,keeta] of [['2026-12-23',5],['2026-12-24',7],['2026-12-25',4]] as const)for(const report of on(date,keeta,3)){
@@ -221,6 +221,9 @@ test('branch administration gets the approved name from the server unless anothe
  branches=await read([rating(moved,movedName,'keeta'),rating('797212',movedName)]);assert.deepEqual(branches.map((b:any)=>b.displayBranch),[undefined]);
  branches=await read([rating('1125665',fujairah[0]!.name),rating('9999999',fujairah[0]!.name)]);
  assert.deepEqual(branches.map((b:any)=>[b.branch,b.displayBranch]),[['Industrial Area',undefined]]);
+ // Two records of one approved branch stay distinguishable when access is granted.
+ branches=await read([rating('1121255','FRB Shawarma, RAK, Al Dhait South'),rating('1644394256','FRB Shawarma - RAK','keeta')]);
+ assert.deepEqual(branches.map((b:any)=>b.displayBranch).sort(),['RAK (saved as RAK)','RAK (saved as RAK, Al Dhait South)']);assert.equal(new Set(branches.map((b:any)=>b.key)).size,2);
 }));
 test('Daily Orders keeps unavailable evidence unavailable and prints the new brand and Fujairah',()=>{
  const roster=[...added.map((s,i)=>({id:'a'+i,brand:s.brand,branch:'Al Salamah A',source_type:'performance:talabat',source_id:s.id})),...fujairah.map((s,i)=>({id:'f'+i,brand:s.brand,branch:s.name.split(', ')[1]!,source_type:'performance:talabat',source_id:s.id}))];
