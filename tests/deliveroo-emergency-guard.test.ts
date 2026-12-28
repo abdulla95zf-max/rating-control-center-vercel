@@ -38,13 +38,13 @@ test('an open Deliveroo incident is preserved unchanged while paused, even if th
  const before=evaluate([deliveroo([5,5,5,5,5,5,5,5])],undefined,true);
  const opened=evaluate([deliveroo(drop)],before,true);
  const key='deliveroo:DELIVEROO;o;1';assert.equal(opened.rows[0]!.state,'EMERGENCY');assert.ok(opened.incidents[key]&&!opened.incidents[key]!.silent);
- assert.equal(emergencyEvents(opened,before).length,1);
+ assert.equal(emergencyEvents(opened).length,1);
  for(const series of [deliveroo([5,5,5,5,5,5,5,5]),{...deliveroo(drop),points:[]},deliveroo([5,5,5,5,5,5,5,2])]){
   const paused=evaluate([series],opened);
   assert.deepEqual(paused.incidents,opened.incidents);
   const {audit:_a,...kept}=paused.rows[0]!,{audit:_b,...was}=opened.rows[0]!;assert.deepEqual(kept,was);
-  assert.equal(emergencyEvents(paused,opened).length,0);
-  const again=evaluate([series],paused);assert.deepEqual(again.incidents,opened.incidents);assert.equal(emergencyEvents(again,paused).length,0);
+  assert.equal(emergencyEvents(paused).length,0);
+  const again=evaluate([series],paused);assert.deepEqual(again.incidents,opened.incidents);assert.equal(emergencyEvents(again).length,0);
  }
 });
 test('replay of saved history on the first enabled scan stays visible but silent, then genuine transitions notify',()=>{
@@ -52,14 +52,15 @@ test('replay of saved history on the first enabled scan stays visible but silent
  const paused=evaluate([history]);assert.equal(paused.rows[0]!.state,'UNKNOWN');assert.deepEqual(paused.incidents,{});
  const first=evaluate([history],paused,true),id='deliveroo:DELIVEROO;o;1';
  assert.equal(first.rows[0]!.state,'EMERGENCY');assert.equal(first.rows[0]!.startDate,'2026-11-14');assert.equal(first.incidents[id]!.silent,true);
- assert.equal(emergencyEvents(first,paused).length,0);
- const second=evaluate([history],first,true);assert.equal(second.incidents[id]!.silent,true);assert.equal(emergencyEvents(second,first).length,0);
+ assert.equal(emergencyEvents(first).length,0);
+ const second=evaluate([history],first,true);assert.equal(second.incidents[id]!.silent,true);assert.equal(emergencyEvents(second).length,0);
  const recovered=evaluate([deliveroo([...Array(10).fill(5),0,0,0,0,5],'2026-11-04')],second,true);
- assert.equal(recovered.incidents[id],undefined);assert.equal(emergencyEvents(recovered,second).length,0);
- const later=evaluate([deliveroo([5,5,5,5,5,5,5,5])],recovered,true),fresh=evaluate([deliveroo(drop)],later,true);
- assert.equal(fresh.incidents[id]!.silent,undefined);assert.equal(emergencyEvents(fresh,later).length,1);
+ assert.equal(recovered.incidents[id],undefined);assert.equal(emergencyEvents(recovered).length,0);
+ const second2=(v:number[])=>({...deliveroo(v),key:'deliveroo:DELIVEROO;o;9',sourceId:'DELIVEROO;o;9'});
+ const later=evaluate([second2([5,5,5,5,5,5,5,5])],recovered,true),fresh=evaluate([second2(drop)],later,true);
+ assert.equal(fresh.incidents['deliveroo:DELIVEROO;o;9']!.silent,undefined);assert.equal(emergencyEvents(fresh).length,1);
  // A snapshot written without the guard field (older deployment) can never announce Deliveroo.
- const legacy={...fresh};delete legacy.deliverooGuard;assert.equal(emergencyEvents(legacy,later).length,0);
+ const legacy={...fresh};delete legacy.deliverooGuard;assert.equal(emergencyEvents(legacy).length,0);
 });
 
 // ---- the saved-data path: scan, queue, drain -----------------------------------------------------------------------------

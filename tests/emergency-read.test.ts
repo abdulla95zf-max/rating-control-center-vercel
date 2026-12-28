@@ -255,7 +255,7 @@ test('failure preserves the incident and baseline; recovery neither duplicates n
   let previous=first;
   for(const minutes of [60,120]){
    const failed=await scan(fakeDatabase({talabat:[cancelled(),cancelled()]}),previous,later(minutes));
-   assert.deepEqual(failed.incidents,first.incidents);assert.equal(emergencyEvents(failed,previous).length,0);
+   assert.deepEqual(failed.incidents,first.incidents);assert.equal(emergencyEvents(failed).length,0);
    assert.equal(failed.reads!.talabat!.lastSuccessAt,now.toISOString());assert.equal(failed.reads!.talabat!.attemptedAt,later(minutes).toISOString());
    await queueEmergencyEvents(failed,previous,outbox);previous=failed;
   }
@@ -263,7 +263,7 @@ test('failure preserves the incident and baseline; recovery neither duplicates n
   assert.deepEqual(recovered.incidents,first.incidents);await queueEmergencyEvents(recovered,previous,outbox);
   assert.deepEqual(await rows(),sent);
   const exit=await scan(fakeDatabase({orders:5}),recovered,later(240));
-  assert.equal(emergencyEvents(exit,recovered).length,1);
+  assert.equal(emergencyEvents(exit).length,1);
  }finally{await pg.close();}
 });
 

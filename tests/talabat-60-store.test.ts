@@ -12,6 +12,7 @@ import {dailyPdf} from '../src/services/daily-pdf.ts';
 import {branchLabels} from '../src/services/branch-display.ts';
 import {createAccessOptionsHandler} from '../src/auth-api.ts';
 import {readEmergencySeries} from '../src/services/order-emergency-reader.ts';
+import {evaluateEmergencySnapshot} from '../src/services/order-emergency-policy.ts';
 import {emergencyEvents} from '../src/services/order-emergency-notifications.ts';
 import {readTalabatReviews} from '../src/services/talabat-reviews.ts';
 
@@ -260,7 +261,7 @@ test('order alerts carry the approved display name with unchanged source and bra
  const {series}=await readEmergencySeries({query:async(q:any)=>({rows:q.text.includes('dashboard_branch_sources')?roster:[]})} as any,new Date('2026-12-26T08:00:00Z'),{});
  assert.deepEqual(series.map(s=>[s.key,s.branchId,s.name]),[['talabat:1125666','b1','FRB Shawarma — Fujairah'],['talabat:688684','b2','Kabab Mahaleey — Al Salamah A'],['talabat:9999999','b1','FRB Shawarma — Al Taween'],['keeta:1125666','b1','FRB Shawarma — Al Taween']]);
  const row:any={key:series[0]!.key,branchId:'b1',platform:'talabat',name:series[0]!.name,state:'EMERGENCY',asOf:'2026-12-25',startDate:'2026-12-25',currentOrders:0,baselineAverage:9,dropPercent:100,consecutiveDays:1};
- const event=(name:string)=>emergencyEvents({rows:[{...row,name}],incidents:{}} as any)[0]!;
+ const event=(name:string)=>emergencyEvents(evaluateEmergencySnapshot([{...row,name,sourceId:'1125666',brand:'FRB Shawarma',lineage:'s',points:Array.from({length:8},(_,i)=>({date:'2026-12-'+(18+i),orders:i===7?0:9,complete:true,observedAt:'2026-12-26T08:00:00Z',revision:'r'}))}],new Date('2026-12-26T09:00:00Z')))[0]!;
  assert.match(event(row.name).body,/FRB Shawarma — Fujairah/);assert.equal(event(row.name).id,event('FRB Shawarma — Al Taween').id);
 });
 test('preflight SQL is read-only and separates missing, ready, inactive and Other registrations',()=>database(async db=>{

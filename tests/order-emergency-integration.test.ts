@@ -37,9 +37,9 @@ test('durable outbox deduplicates opens, sends exits only with valid evidence, a
  try{
   const snap=snapshot();await queueEmergencyEvents(snap,undefined,db);await queueEmergencyEvents(snap,snap,db);
   let sent=0;await drainEmergencyEvents(async text=>{sent++;assert.match(text,/Ajman/);assert.doesNotMatch(text,/cause is confirmed/);},db);await drainEmergencyEvents(async()=>{sent++;},db);assert.equal(sent,1);
-  const missing=structuredClone(s);missing.points.pop();assert.equal(emergencyEvents(evaluateEmergencySnapshot([missing],now,snap),snap).length,0);
+  const missing=structuredClone(s);missing.points.pop();assert.equal(emergencyEvents(evaluateEmergencySnapshot([missing],now,snap)).length,0);
   const recovered=structuredClone(s);recovered.points.at(-1)!.orders=2;
-  const exit=evaluateEmergencySnapshot([recovered],now,snap);assert.match(emergencyEvents(exit,snap)[0]!.body,/خروج/);
+  const exit=evaluateEmergencySnapshot([recovered],now,snap);assert.match(emergencyEvents(exit)[0]!.body,/اصلاح داده/); // the announced day itself was revised
   await queueEmergencyEvents(exit,snap,db);await drainEmergencyEvents(async()=>{throw Error('timeout');},db);await drainEmergencyEvents(async()=>{sent++;},db);assert.equal(sent,1);
   const states=await pg.query<{status:string}>('SELECT status FROM dashboard_order_emergency_notifications ORDER BY status');assert.deepEqual(states.rows.map(r=>r.status),['SENT','UNKNOWN']);
  }finally{await pg.close();}
