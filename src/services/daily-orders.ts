@@ -51,6 +51,8 @@ export function assemble(date:string,roster:Entry[],series:(Pick<OrderSeries,'ke
    counts:Array.from({length:6},(_,i)=>{const ids=r.sources.get(i);return ids?.length===1?values.get(ids[0]!)??null:null;}),
    provisional:Array.from({length:6},(_,i)=>{const ids=r.sources.get(i);return provisionalColumns.has(i)&&ids?.length===1&&typeof values.get(ids[0]!)==='number';})}))};
 }
+/** The PDF reports current operations: stores outside them are left out of the roster, never out of saved data. */
+export const operatingRoster=(roster:Entry[],date:string)=>roster.filter(r=>{const platform=emergencySourceTypes[r.source_type as keyof typeof emergencySourceTypes];return !platform||!r.source_id||!labels.operating(platform,r.source_id,date);});
 /** Saved daily evidence only, read with the same completeness rules as the order monitor. */
 export async function dailyOrders(env:NodeJS.ProcessEnv,now=Date.now(),db:EmergencyDatabase=authDatabase()){
  const date=yesterday(now);
@@ -62,7 +64,7 @@ export async function dailyOrders(env:NodeJS.ProcessEnv,now=Date.now(),db:Emerge
  const errors=platforms.filter(p=>sourceErrors[p]==='DAILY_EVIDENCE_READ_FAILED');
  // A report made entirely of read failures is not worth the day's single delivery.
  if(errors.length&&series.every(s=>!s.points.length))throw Error('SOURCES_UNAVAILABLE');
- return assemble(date,roster.rows,series,errors.map(p=>names[p]));
+ return assemble(date,operatingRoster(roster.rows,date),series,errors.map(p=>names[p]));
 }
 export async function sendDaily(env:NodeJS.ProcessEnv,fetcher:typeof fetch,now=Date.now(),db:EmergencyDatabase=authDatabase()){
  const token=env.TELEGRAM_BOT_TOKEN||'',chat=env.TELEGRAM_CHAT_ID||'';

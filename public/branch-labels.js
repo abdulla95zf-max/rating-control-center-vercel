@@ -68,5 +68,25 @@
   return original;
  };
  const full=(value,platform,id)=>{const text=source(value,platform,id),split=text.match(/^(.+?)\s+[—–]\s+(.+)$/);return split?brand(split[1])+' — '+branch(split[2],split[1]):text.replace(/^Marwareed\b/i,'Morwarid');};
- globalThis.BranchLabels={brand,branch,full,store,group,source,relocated:(platform,id)=>Boolean(relocated(platform,id)),relocationNote,today};
+ // Stores outside current operations, by platform and source ID only. They leave current KPIs, priorities, alerts, the daily
+ // PDF and the active audit; history, access grants and saved data stay. A branch is out only when all its sources are.
+ // An unlisted source is active: a missing sale or rating never changes a status.
+ // reportedAt: when the owner said so, not a closure date. effectiveFrom: a real date. activeFrom: the day it returns.
+ const reportedAt='2026-12-28';
+ const statusList={
+  // Kabab Al Sham Aweer and Al Leekh Aweer: permanently closed, date unknown.
+  'talabat:781834':{status:'CLOSED',reportedAt},
+  'keeta:1644314388':{status:'CLOSED',reportedAt},
+  'deliveroo:778123':{status:'CLOSED',reportedAt},
+  'talabat:795639':{status:'CLOSED',reportedAt},
+  // FRB Shawarma Al Wasl.
+  'keeta:1644330728':{status:'NEVER_LIVE',reportedAt},
+  // FRB Shawarma Aweer moved to Fujairah; Keeta 1644329430 moved with it and stays active.
+  'talabat:797212':{status:'MOVED',reportedAt,effectiveFrom:'2026-11-01'}
+ };
+ const operating=(platform,id,on=today())=>{const entry=statusList[sourceKey(platform,id)];return !entry||entry.effectiveFrom&&on<entry.effectiveFrom||entry.activeFrom&&on>=entry.activeFrom?null:entry.status;};
+ const statusLabel=status=>({CLOSED:'Closed',NEVER_LIVE:'Never live',MOVED:'Moved'})[status]??'';
+ // Words for period views: the status now, never a claim about the dates on screen.
+ const endedText=(platform,id)=>{const status=operating(platform,id);if(!status)return '';const from=statusList[sourceKey(platform,id)].effectiveFrom;return status==='CLOSED'?(from?'Closed '+from:'Closed now, date unknown'):status==='MOVED'?'Moved '+(from??'(date unknown)'):statusLabel(status);};
+ globalThis.BranchLabels={brand,branch,full,store,group,source,relocated:(platform,id)=>Boolean(relocated(platform,id)),relocationNote,today,operating,statusLabel,endedText,statusList};
 })();
