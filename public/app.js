@@ -357,14 +357,26 @@ let cloudViewEpoch=0;
 const ratingsReportPath='/api/dashboard/ratings/latest';
 const overviewPerformancePath='/api/dashboard/performance/latest';
 const overviewHistoryPath='/api/dashboard/performance/action-history?days=30';
+const endedStatus=row=>BranchLabels.operating(row.platform,row.storeIdentityKey??row.storeId);
+// Current figures leave out stores outside current operations. state.cloudResponse keeps every row for history.
+function currentRatings(response){
+ const ratings=response.ratings.filter(row=>!endedStatus(row)),ended=response.ratings.filter(endedStatus);
+ if(!ended.length)return response;
+ return {...response,ratings,platforms:response.platforms.map(p=>{const count=ended.filter(row=>row.platform===p.platform).length;return count?{...p,storeCount:Math.max(0,p.storeCount-count)}:p;})};
+}
+// Their own rows stay reachable for rating history, labelled and outside every count.
+// The status is named per platform, so it never reads as the status of the whole branch.
+function endedRatingGroups(response,platform){
+ return groupCloudRows(response.ratings.filter(row=>endedStatus(row)&&(!platform||row.platform===platform))).map(group=>{const labels=[...new Set(group.rows.map(row=>row.platform[0].toUpperCase()+row.platform.slice(1)+': '+BranchLabels.statusLabel(endedStatus(row))))].join(', ');return {...group,key:group.key+'|ended',displayName:group.displayName+' · '+labels};});
+}
 function overviewSectionAllowed(section){return !globalThis.dashboardAuth?.user||dashboardAuth.can('overview.'+section);}
 function renderOverviewTrust(){
  const host=document.getElementById('dataTrustOverview');if(!host||!globalThis.DataTrust||!state.cloudResponse)return;
  const selected=['talabat','keeta','noon','deliveroo'].includes(state.tab)?state.tab:null;
  if(!selected&&!overviewSectionAllowed('confidence')){host.innerHTML='';return;}
- const ratings=DataTrust.ratingRows(state.cloudResponse,cloudHealth).filter(r=>!selected||r.platform===selected);
+ const ratings=DataTrust.ratingRows(currentRatings(state.cloudResponse),cloudHealth).filter(r=>!selected||r.platform===selected);
  const growthAllowed=!selected&&(!globalThis.dashboardAuth?.user||dashboardAuth.can('growth'));
- const comparisons=growthAllowed&&typeof growthState!=='undefined'?DataTrust.comparisonRows(growthState.cache):[];
+ const comparisons=growthAllowed&&typeof growthState!=='undefined'?DataTrust.comparisonRows(currentGrowth(growthState.cache)):[];
  const focusId=host.contains(document.activeElement)?document.activeElement.id:null;
  if(!selected)globalThis.RCCDataAudit?.capture(host);
  host.innerHTML=DataTrust.render([...ratings,...comparisons],{key:'overview',scope:'Authorized source scope · branch-table filters do not change these counts',unavailable:growthAllowed&&growthState.lastReadFailed===true});
@@ -386,7 +398,7 @@ function overviewActionPanel(groups){
 function refreshOverviewActions(epoch){
  if(epoch!==cloudViewEpoch||state.tab!=='overview'||!state.cloudResponse||!overviewSectionAllowed('actions'))return;
  const existing=main.querySelector('.action-center');if(!existing)return;
- const groups=groupCloudRows(state.cloudResponse.ratings);
+ const groups=groupCloudRows(currentRatings(state.cloudResponse).ratings);
  existing.outerHTML=overviewActionPanel(groups);attachActionCenter(groups);
 }
 function loadOverviewReports(force,epoch){
@@ -421,7 +433,7 @@ async function renderCloudRatings(force=false) {
 function paintCloudRatings(response) {
   const focused=document.activeElement,focusId=focused?.id,selection=focused?.id==='storeSearch'?[focused.selectionStart,focused.selectionEnd]:null,typedSearch=focused?.id==='storeSearch'?focused.value:null;
   state.cloudResponse = response;
-  const platformResults = response.platforms;
+  const current = currentRatings(response), platformResults = current.platforms;
   state.platforms = state.platforms.map(platform => {
     const result = platformResults.find(item => item.platform === platform.id);
     return result ? {...platform, connected:result.state !== 'ERROR', state:result.state, health:cloudHealth(result),
@@ -429,11 +441,11 @@ function paintCloudRatings(response) {
   });
   updatePlatformTabs();
   const selectedPlatform = ['talabat','keeta','noon','deliveroo'].includes(state.tab) ? state.tab : null;
-  const sourceRows = selectedPlatform ? response.ratings.filter(row => row.platform === selectedPlatform) : response.ratings;
-  const allGroups = groupCloudRows(response.ratings);
+  const sourceRows = selectedPlatform ? current.ratings.filter(row => row.platform === selectedPlatform) : current.ratings;
+  const allGroups = groupCloudRows(current.ratings), everyGroup = groupCloudRows(response.ratings);
   globalThis.ratingAccessOptions={
-    brands:[...new Set(allGroups.map(group=>group.brand))].sort((a,b)=>a.localeCompare(b)),
-    branches:allGroups.map(group=>({key:group.key,label:group.displayName})).sort((a,b)=>a.label.localeCompare(b.label))
+    brands:[...new Set(everyGroup.map(group=>group.brand))].sort((a,b)=>a.localeCompare(b)),
+    branches:everyGroup.map(group=>({key:group.key,label:group.displayName})).sort((a,b)=>a.label.localeCompare(b.label))
   };
   const viewGroups = selectedPlatform ? groupCloudRows(sourceRows) : allGroups;
   const brands = [...new Set(viewGroups.map(group => group.brand))].sort((a,b)=>a.localeCompare(b));
@@ -451,6 +463,8 @@ function paintCloudRatings(response) {
     return direction*a.displayName.localeCompare(b.displayName);
   });
   const filteredGroups=exportGroups.filter(group=>!state.status||(selectedPlatform?group.rows.some(row=>row.status===state.status):groupStatus(group)===state.status));
+  const endedGroups=endedRatingGroups(response,selectedPlatform).filter(group=>(!state.brand||group.brand===state.brand)&&(!state.location||group.branch===state.location)&&
+    [group.displayName,group.brand,group.branch,...group.rows.map(row=>row.storeName||'')].some(value=>value.toLowerCase().includes(search)));
   const counted = selectedPlatform ? sourceRows.map(row=>row.status) : viewGroups.map(group=>groupStatus(group));
   const counts = Object.fromEntries(['HEALTHY','ACCEPTABLE','WARNING','CRITICAL','UNKNOWN'].map(status => [status, counted.filter(value=>value===status).length]));
   const title=selectedPlatform ? selectedPlatform[0].toUpperCase()+selectedPlatform.slice(1)+' latest ratings' : 'Portfolio overview';
@@ -471,14 +485,15 @@ function paintCloudRatings(response) {
     <select class="select" id="locationFilter" aria-label="Filter by location"><option value="">All locations</option>${locations.map(location=>`<option value="${escapeHtml(location)}" ${state.location===location?'selected':''}>${escapeHtml(location)}</option>`).join('')}</select>
     <select class="select" id="storeSort" aria-label="Sort stores">${[['name_asc','Branch name · A to Z'],['name_desc','Branch name · Z to A'],['rating_asc','Rating · lowest first'],['rating_desc','Rating · highest first'],['severity_asc','Status · best first'],['severity_desc','Status · most severe first'],['observed_desc','Observed · newest first'],['observed_asc','Observed · oldest first']].map(([value,label]) => `<option value="${value}" ${state.sort === value ? 'selected' : ''}>${label}</option>`).join('')}</select></div>
     <div class="ratings-table-actions"><div class="status-filters">${['','HEALTHY','ACCEPTABLE','WARNING','CRITICAL','UNKNOWN'].map(status => `<button class="filter-chip ${state.status === status ? 'active' : ''}" data-status="${status}">${status || 'All statuses'}</button>`).join('')}</div>${ratingExportControls(exportGroups.length)}</div>
-    ${selectedPlatform ? renderPlatformTable(filteredGroups) : renderOverviewTable(filteredGroups)}`;
+    ${selectedPlatform ? renderPlatformTable(filteredGroups) : renderOverviewTable(filteredGroups)}
+    ${endedGroups.length?`<section class="ended-sources"><h3 class="frb-directory-title">Not operating · history only</h3><p class="perf-note">Closed, never live or moved sources. Kept for rating history; not counted above.</p>${selectedPlatform?renderPlatformTable(endedGroups):renderOverviewTable(endedGroups)}</section>`:''}`;
   attachTalabatControls();
   const exploreGrowth=document.getElementById('frbExploreGrowth');if(exploreGrowth)exploreGrowth.onclick=event=>{event.preventDefault();grNavigate(growthState.platform);};
   if(!selectedPlatform&&typeof renderGrowthOverview==='function')renderGrowthOverview();
   renderOverviewTrust();
   if(!selectedPlatform&&overviewSectionAllowed('emergencies'))globalThis.RCCOrderEmergencies?.load(document.getElementById('orderEmergencyOverview'),api);
   attachRatingExports(exportGroups,{platform:selectedPlatform,brand:state.brand,location:state.location,status:state.status,search:state.search});
-  attachCloudStoreClicks(filteredGroups);
+  attachCloudStoreClicks([...filteredGroups,...endedGroups]);
   attachRecentChanges(allGroups);
   attachActionCenter(allGroups);
   if(focusId){const next=document.getElementById(focusId);if(next){if(typedSearch!==null)next.value=typedSearch;next.focus();if(selection&&typeof next.setSelectionRange==='function')next.setSelectionRange(...selection);}}
@@ -509,7 +524,7 @@ function buildActionCenter(groups,performance,actionHistory){
  const add=(key,name,level,issue,recommendation,target={})=>{const existing=actions.get(key)||{key,name,level:'attention',issues:[],recommendations:[],ratingKey:null,performanceId:null,openKind:null,recurrence:0,weeklyOrders:null,priorityScore:0,ratingPlatforms:0,signals:[]};existing.signals.push({issue,recommendation,score:target.priorityScore||0,level});if(levels[level]>levels[existing.level]||!existing.openKind){existing.level=level;existing.openKind=target.performanceId?'performance':'rating';}if(!existing.issues.includes(issue))existing.issues.push(issue);if(recommendation&&!existing.recommendations.includes(recommendation))existing.recommendations.push(recommendation);existing.recurrence=Math.max(existing.recurrence,target.recurrence||0);existing.priorityScore=Math.max(existing.priorityScore,target.priorityScore||0);existing.ratingPlatforms+=target.ratingPlatform?1:0;if(target.weeklyOrders!==undefined)existing.weeklyOrders=target.weeklyOrders;if(target.ratingKey)existing.ratingKey=target.ratingKey;if(target.performanceId)existing.performanceId=target.performanceId;actions.set(key,existing);};
  const aggregate=(rows,field,weighted=true)=>{if(!rows.length||!rows.every(point=>actionKnownMetric(point,field,weighted)))return null;const usable=weighted?rows.filter(point=>point.orders>0):rows;if(!usable.length)return null;if(!weighted)return usable.reduce((sum,point)=>sum+point[field],0)/usable.length;const orders=usable.reduce((sum,point)=>sum+point.orders,0);return usable.reduce((sum,point)=>sum+point[field]*point.orders,0)/orders;};
  for(const group of groups)for(const row of group.rows)if(row.rating!==null&&row.rating<4.1){const reviews=Number.isSafeInteger(row.reviewCount)?row.reviewCount:null,oneStar=Number.isSafeInteger(row.oneStarCount)?row.oneStarCount:null,confidence=reviews===null?.55:.4+.6*Math.min(reviews/20,1),priorityScore=(4.1-row.rating)*100*confidence+Math.min(Math.log10((reviews||0)+1)*12,24),platform=row.platform[0].toUpperCase()+row.platform.slice(1),volume=reviews===null?'review volume unavailable':`${formatNumber(reviews)} review${reviews===1?'':'s'}${oneStar===null?'':` · ${formatNumber(oneStar)} one-star`}`,recommendation=reviews!==null&&reviews<5?'Inspect the available low-rating feedback now, but treat priority as provisional until more reviews arrive.':'Read the newest one-star feedback, group the repeated cause, and assign one corrective action to the branch manager.';add(group.key,group.displayName,'critical',`${platform} rating ${formatRating(row.rating)} · ${volume}`,recommendation,{ratingKey:group.key,ratingPlatform:true,priorityScore});}
- if(Array.isArray(performance?.rows))for(const raw of performance.rows){if(!raw.present)continue;const identity=storeIdentity({storeName:raw.storeName||'Unnamed branch',platform:'talabat',storeId:raw.storeId}),target={performanceId:raw.storeId},history=pointsByStore.get(String(raw.storeId))||[],week=actionWindow(history,performance.reportDate),month=actionWindow(history,performance.reportDate,30).filter(Boolean),monthDays=month.length,values=raw.values||{},todayOrders=actionNumber(values['Successful Orders']);const weeklyOrders=week.every(actionKnownOrders)?week.reduce((sum,point)=>sum+point.orders,0):null;if(weeklyOrders!==null&&weeklyOrders<20){add(identity.key,identity.displayName,'critical',`Low sales · ${performanceFormat(String(weeklyOrders))} orders in 7 calendar days`,'Check store availability, delivery coverage, menu visibility, ranking, promotions and operating hours.',{...target,weeklyOrders,priorityScore:110+(20-weeklyOrders)*2});continue;}const metric=(key,field,label,threshold,recommendation,weighted=true)=>{const unit=field==='prep'?' min':'%';const today=actionNumber(values[key]),weekly=weeklyOrders===null?null:aggregate(week,field,weighted),monthly=aggregate(month,field,weighted),breachDays=week.filter(point=>actionKnownMetric(point,field,weighted)&&point[field]>threshold).length,longLabel=monthDays>=30?'30d':`available ${monthDays}d`,monthlyText=monthly===null?'':` · ${longLabel} ${monthly.toFixed(2)}${unit}`,priorityScore=90+Math.min((weekly||0)/threshold*25,75)+breachDays*6;if(weekly!==null&&weekly>threshold)add(identity.key,identity.displayName,'critical',`${label} · 7d ${weekly.toFixed(2)}${unit}${monthlyText} · ${breachDays}/7 days`,recommendation,{...target,recurrence:breachDays,weeklyOrders,priorityScore});else if(todayOrders!==0&&today!==null&&today>threshold)add(identity.key,identity.displayName,'attention',`${label} today ${today.toFixed(2)}${unit} · 7d ${weekly===null?'unavailable (incomplete evidence)':weekly.toFixed(2)+unit}`,'Review today’s incident, but wait for sufficient 7-day evidence before escalation.',{...target,weeklyOrders,priorityScore:40+today/threshold*10});};metric('Customer Complaint rate','complaints','Complaints',1,'Review complaint categories and affected orders; correct the recurring food, packaging or item-quality cause.');metric('Avoidable cancellation rate','cancellation','Avoidable cancellation',1.5,'Split cancellations by rejection, stock, timeout and delay; fix menu availability and device acceptance.');metric('Unavailable Time Duration Rate','offline','Offline',2,'Check device connectivity, opening hours and auto-accept; assign a shift owner for availability.',false);metric('Average preparation time (minutes)','prep','Prep time',(globalThis.AnalysisPolicy?.preparationMinutes??15),'Review peak-hour kitchen capacity and slow items; adjust staffing, prep settings or campaign load.');}
+ if(Array.isArray(performance?.rows))for(const raw of performance.rows){if(!raw.present||globalThis.BranchLabels?.operating('talabat',raw.storeId))continue;const identity=storeIdentity({storeName:raw.storeName||'Unnamed branch',platform:'talabat',storeId:raw.storeId}),target={performanceId:raw.storeId},history=pointsByStore.get(String(raw.storeId))||[],week=actionWindow(history,performance.reportDate),month=actionWindow(history,performance.reportDate,30).filter(Boolean),monthDays=month.length,values=raw.values||{},todayOrders=actionNumber(values['Successful Orders']);const weeklyOrders=week.every(actionKnownOrders)?week.reduce((sum,point)=>sum+point.orders,0):null;if(weeklyOrders!==null&&weeklyOrders<20){add(identity.key,identity.displayName,'critical',`Low sales · ${performanceFormat(String(weeklyOrders))} orders in 7 calendar days`,'Check store availability, delivery coverage, menu visibility, ranking, promotions and operating hours.',{...target,weeklyOrders,priorityScore:110+(20-weeklyOrders)*2});continue;}const metric=(key,field,label,threshold,recommendation,weighted=true)=>{const unit=field==='prep'?' min':'%';const today=actionNumber(values[key]),weekly=weeklyOrders===null?null:aggregate(week,field,weighted),monthly=aggregate(month,field,weighted),breachDays=week.filter(point=>actionKnownMetric(point,field,weighted)&&point[field]>threshold).length,longLabel=monthDays>=30?'30d':`available ${monthDays}d`,monthlyText=monthly===null?'':` · ${longLabel} ${monthly.toFixed(2)}${unit}`,priorityScore=90+Math.min((weekly||0)/threshold*25,75)+breachDays*6;if(weekly!==null&&weekly>threshold)add(identity.key,identity.displayName,'critical',`${label} · 7d ${weekly.toFixed(2)}${unit}${monthlyText} · ${breachDays}/7 days`,recommendation,{...target,recurrence:breachDays,weeklyOrders,priorityScore});else if(todayOrders!==0&&today!==null&&today>threshold)add(identity.key,identity.displayName,'attention',`${label} today ${today.toFixed(2)}${unit} · 7d ${weekly===null?'unavailable (incomplete evidence)':weekly.toFixed(2)+unit}`,'Review today’s incident, but wait for sufficient 7-day evidence before escalation.',{...target,weeklyOrders,priorityScore:40+today/threshold*10});};metric('Customer Complaint rate','complaints','Complaints',1,'Review complaint categories and affected orders; correct the recurring food, packaging or item-quality cause.');metric('Avoidable cancellation rate','cancellation','Avoidable cancellation',1.5,'Split cancellations by rejection, stock, timeout and delay; fix menu availability and device acceptance.');metric('Unavailable Time Duration Rate','offline','Offline',2,'Check device connectivity, opening hours and auto-accept; assign a shift owner for availability.',false);metric('Average preparation time (minutes)','prep','Prep time',(globalThis.AnalysisPolicy?.preparationMinutes??15),'Review peak-hour kitchen capacity and slow items; adjust staffing, prep settings or campaign load.');}
  for(const item of actions.values()){
   if(item.ratingPlatforms>1)item.priorityScore+=35*(item.ratingPlatforms-1);
   item.signals.sort((a,b)=>levels[b.level]-levels[a.level]||b.score-a.score||a.issue.localeCompare(b.issue));

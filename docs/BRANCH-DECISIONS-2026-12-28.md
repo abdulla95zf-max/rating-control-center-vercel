@@ -70,28 +70,47 @@ source carrying them. Muteena and Twar are independent.
 - FRB Kabab Ajman is probably active on Deliveroo.
 - `Other - Aweer` is probably Kabab Al Sham on Keeta; not merged without a confirmed source ID.
 
-## Keeping history while ending current operations: proposal, not implemented
+## Current operations and history
 
-Deactivating a record on the Branches page hides its saved history, so **no deactivation is approved**. Until the change below
-is approved, closed and never-live branches stay in every active view.
+Deactivating a record on the Branches page hides its saved history, so **no deactivation is approved**. Instead,
+`public/branch-labels.js` holds an owner-reported list per platform and source ID. `active` keeps its meaning.
 
-**Lowest-cost option: a small list in code, per source, no migration.** For each entry: platform, source ID, `CLOSED`,
-`NEVER_LIVE` or `MOVED`, and the date the owner reported it (never presented as the closure date; `MOVED` keeps its real
-2026-11-01 date). `active` keeps its meaning (access and visibility).
+| Source | Status |
+|---|---|
+| Talabat 781834, Keeta 1644314388, Deliveroo 778123 (Kabab Al Sham Aweer) | `CLOSED` |
+| Talabat 795639 (Al Leekh Aweer) | `CLOSED` |
+| Keeta 1644330728 (FRB Shawarma Al Wasl) | `NEVER_LIVE` |
+| Talabat 797212 (FRB Shawarma, moved to Fujairah) | `MOVED`, real date 2026-11-01 |
+
+`reportedAt` is the day the owner reported it, never a closure date. A status belongs to a source; a branch leaves current
+views only when all its sources are listed. A source which is not listed is active: Noon FRB Kabab Umm Al Daman, Keeta
+1644329430 (Fujairah) and `Other - Aweer` are not listed. To bring a source back, add `activeFrom` to its entry.
 
 | Surface | Listed source |
 |---|---|
-| Order emergencies and Telegram, data audit, Daily Orders PDF, Overview counts and priorities, Lens early warning | Left out |
-| Ratings history, Performance periods, Reviews, Lens past periods | Unchanged, labelled with the status |
-| Access grants, registry, stored data, alert state, Core | Unchanged |
+| Order emergencies, Telegram, data audit, Daily Orders PDF | Left out |
+| Overview and platform rating counts, cards, Recent Changes, priorities, rating exports | Left out |
+| Overview and Growth sales priorities, Growth totals; Lens early warning, priority and peers | Left out |
+| Ratings table, Growth page | Listed under "Not operating · history only", labelled |
+| Lens branch report | Shown, labelled |
+| Talabat and Keeta Performance, Deliveroo Operations | Kept and labelled with the status today; see below |
+| Rating history, Reviews, Lens coverage | Unchanged |
+| Access grants, registry, stored data, saved alert state, Core | Unchanged |
 
-First entries: Talabat 781834, Keeta 1644314388, Deliveroo 778123 (Kabab Al Sham Aweer); Talabat 795639 (Al Leekh Aweer);
-Keeta 1644330728 (FRB Shawarma Al Wasl); Talabat 797212 (`MOVED`). It is per source, so the live Fujairah Keeta store is
-not touched. Reopening means removing the entry in a reviewed change.
+Limits:
 
-To decide before building: whether Core should also see these as inactive, and whether the owner later wants to edit the
-status on screen (that needs a column on `dashboard_branch_sources`, hence a migration). Collector rating alerts do not read
-RCC and are outside this proposal.
+- A period page labels the status today, never the status on the report dates. A closure date is shown only when known.
+- Sales, orders and cancelled-order totals cover every store in the report, with the figure for stores operating now
+  beside them. Complaints (Talabat), service counts (Deliveroo), action queues, operational coverage, rankings and branch
+  comparisons use operating stores only. A directly selected closed store still shows its own history.
+- Funnel stage totals and brand-wide Keeta customer and item values are source figures and may include a closed store.
+- Noon Performance is unchanged: no Noon source is listed. Listing one would not change that page without code.
+- Records already inactive (Talabat 765997 at Umm Al Daman, Al Leekh Al Nahda 1) need no entry: current views require
+  an active record, so their saved history is not shown either.
+- A listed source's open incident leaves the monitor snapshot at the next scan, as with deactivation; its alert state stays.
+- A new source of a closed branch is active until it is added to the list.
+- Inactive records (Kabab Al Sham RAK, Taazaa Mumbai Barsha and Hoshi) are not listed; reactivate them on the Branches page.
+- Collector rating alerts do not read RCC.
 
 ## Registry changes needing a migration: plan only, not executed
 

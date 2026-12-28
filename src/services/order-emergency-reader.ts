@@ -2,6 +2,7 @@ import {unprovenZero} from './keeta-order-evidence.ts';
 import {authDatabase,canAccess,type AuthUser} from '../auth.ts';
 import {hasFeature,performanceFeature} from '../feature-access.ts';
 import {branchLabels} from './branch-display.ts';
+import {validDigest} from './order-alert-policy.ts';
 import {revisionProjection} from './report-revision-projection.ts';
 import {growthNumber,talabatZeroOrderDay} from './growth.ts';
 import {emergencyHistoryDays,calendarDay,dubaiDay,evaluateEmergencySnapshot,validEmergencySnapshot,type EmergencyPlatform,type EmergencySnapshot,type OrderSeries} from './order-emergency-policy.ts';
@@ -73,9 +74,9 @@ export async function emergencyRoster(db:EmergencyDatabase){
  const r=await db.query({text:`SELECT s.source_type,s.source_id,b.id,b.canonical_key,b.brand,b.display_name FROM dashboard_branch_sources s JOIN dashboard_branches b ON b.id=s.branch_id WHERE b.active=true AND s.source_type=ANY($1::text[]) ORDER BY s.source_type,s.source_id LIMIT 501`,values:[Object.keys(emergencySourceTypes)],query_timeout:4000});
  if(r.rows.length>500)throw Error('EMERGENCY_SCOPE_TOO_LARGE');return r.rows as Roster[];
 }
-/** Active sources this user may see. A branch scope holds the record ID (user form) or the canonical key (older accounts). */
+/** Active sources this user may see, without stores outside current operations. A branch scope holds the record ID (user form) or the canonical key (older accounts). */
 export async function authorizedEmergencyRoster(user:AuthUser,db:EmergencyDatabase){
- return (await emergencyRoster(db)).filter(r=>hasFeature(user,performanceFeature(emergencySourceTypes[r.source_type]))&&(canAccess(user,r.brand,r.id)||canAccess(user,r.brand,r.canonical_key)));
+ return (await emergencyRoster(db)).filter(r=>!branchLabels.operating(emergencySourceTypes[r.source_type],r.source_id)&&hasFeature(user,performanceFeature(emergencySourceTypes[r.source_type]))&&(canAccess(user,r.brand,r.id)||canAccess(user,r.brand,r.canonical_key)));
 }
 const queries:Record<EmergencyPlatform,string>={
  talabat:`WITH anchors AS (SELECT source_key,max(report_date)::text AS anchor FROM public.performance_report_current WHERE report_date<=$1::date GROUP BY source_key)
@@ -155,7 +156,13 @@ export async function readEmergencySeries(db:EmergencyDatabase,now:Date,env:Node
  return {series:validatedDailySeries(series),sourceErrors,reads};
 }
 export async function scanOrderEmergencies(previous:EmergencySnapshot|undefined,now:Date,db:EmergencyDatabase=authDatabase(),env:NodeJS.ProcessEnv=process.env,options:{deadline?:number|undefined;clock?:(()=>number)|undefined}={}){
- const input=await readEmergencySeries(db,now,env,emergencyHistoryDays,{previous,...options}),guard={deliverooEmergency:env.DELIVEROO_EMERGENCY_ENABLED==='true'},snapshot=evaluateEmergencySnapshot(input.series,now,previous,input.sourceErrors,input.reads,guard);
+ const input=await readEmergencySeries(db,now,env,emergencyHistoryDays,{previous,...options}),guard={deliverooEmergency:env.DELIVEROO_EMERGENCY_ENABLED==='true'};
+ // Stores outside current operations are not assessed, after the whole read has proved the other stores' zeros. Their saved
+ // alert state is kept; a digest line still waiting for them is not sent.
+ const out=(platform:string,id:string)=>Boolean(branchLabels.operating(platform,id,dubaiDay(now)));
+ const series=input.series.filter(s=>!out(s.platform,s.sourceId));
+ const carried=previous&&validDigest(previous.digest)?{...previous,digest:{...previous.digest,items:previous.digest.items.filter(e=>!out(e.platform,e.key.slice(e.key.indexOf(':')+1)))}}:previous;
+ const snapshot=evaluateEmergencySnapshot(series,now,carried,input.sourceErrors,input.reads,guard);
  // Sanitized operational line: classifications, attempts and timings only.
  for(const [platform,read] of Object.entries(input.reads))if(read.failure)console.warn(JSON.stringify({event:'emergency_evidence_read',platform,outcome:read.retry?.outcome==='RECOVERED'?'RECOVERED':'FAILED',failure:read.failure,sqlState:read.sqlState??null,retry:read.retry??null,attempts:read.attempts,durationMs:read.durationMs}));
  const urgent=snapshot.rows.filter(r=>r.state==='EMERGENCY'&&(r.platform!=='deliveroo'||guard.deliverooEmergency));
@@ -167,13 +174,13 @@ export async function scanOrderEmergencies(previous:EmergencySnapshot|undefined,
    const from=affected.map(r=>r.baselineFrom!).sort()[0]!;
    const result=await db.query({text:contextQueries[platform],values:[snapshot.expectedDate,from,affected.map(r=>r.sourceId)],query_timeout:3000});
    if(result.rows.length>18000)return;
-   for(const series of input.series.filter(s=>affected.some(r=>r.key===s.key)))for(const point of series.points){
-    const found=result.rows.filter(r=>r.source_id===series.sourceId&&r.lineage===series.lineage&&r.date===point.date&&String(r.revision)===point.revision);
+   for(const entry of series.filter(s=>affected.some(r=>r.key===s.key)))for(const point of entry.points){
+    const found=result.rows.filter(r=>r.source_id===entry.sourceId&&r.lineage===entry.lineage&&r.date===point.date&&String(r.revision)===point.revision);
     if(found.length===1)point.context=emergencyContext(platform,found[0].context);
    }
   }catch{/* Detection is already valid; absent context remains explicitly unknown. */}
  }));
- return evaluateEmergencySnapshot(input.series,now,previous,input.sourceErrors,input.reads,guard);
+ return evaluateEmergencySnapshot(series,now,carried,input.sourceErrors,input.reads,guard);
 }
 
 /** Scope persisted evidence against the CURRENT roster and grants on EVERY request. */
