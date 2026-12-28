@@ -3,3 +3,6 @@
 #mainContent .kp-unverified{display:inline-block;justify-self:start;width:fit-content;max-width:100%;margin-top:6px;padding:2px 8px;border:1px solid var(--warning,#995a05);border-radius:8px;color:var(--warning,#995a05);font-size:11px;font-weight:600;line-height:1.7;opacity:1;white-space:normal;overflow-wrap:anywhere}#mainContent .kp-unverified-value{font-size:20px;font-weight:650}
 #mainContent .kp-customer-table .kp-unverified{display:block;width:auto;padding:3px 4px;font-size:10px;text-align:center}
 @media(max-width:760px){#mainContent .kp-customer-table .kp-unverified{grid-column:1/-1}}
+
+/* Earlier-data list stays with its centred card text. */
+.error-card[data-earlier] ul{list-style-position:inside;padding:0;overflow-wrap:anywhere}

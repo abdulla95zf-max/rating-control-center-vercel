@@ -100,3 +100,5 @@ Deliveroo daily order points have no verified readiness rule yet (a point can be
 - **Replay protection when turned on.** The first scan after the guard was off, or never on, may rebuild an incident from saved history. Such an incident is shown (`EMERGENCY`) but marked `silent`: no OPEN and no EXIT message. Incidents that begin after that scan, and incidents already announced before the pause, notify normally. Snapshots without the `deliverooGuard` field (written before this change) never announce Deliveroo.
 - Only Deliveroo is affected. Talabat, Keeta, Noon, Deliveroo ratings, Core delivery, Branch Lens, historical Operations and `DELIVEROO_RATINGS_ENABLED` are untouched.
 - **Not implemented, on purpose:** a fixed readiness hour, mandatory 24-hour double confirmation, positive-history-based zero confirmation. Pending Telegram events queued before this change are not removed by the guard; check the outbox before first deployment.
+
+Keeta order card: a 0 from a blank, failed or unreadable card is missing evidence, not a zero day. It neither opens nor resolves an incident, and an incomplete seven-day window prevents a new alert.
