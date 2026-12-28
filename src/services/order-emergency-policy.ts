@@ -129,10 +129,11 @@ export function evaluateEmergencySnapshot(series:OrderSeries[],now:Date,previous
  }
  const snapshot:EmergencySnapshot={version:1,checkedAt:now.toISOString(),expectedDate:calendarDay(dubaiDay(now),-1),rows,incidents,sourceErrors,deliverooGuard:enabled?'ENABLED':'DISABLED',...(reads?{reads}:{}),alerts,alertEvents:events.filter(e=>e.channel==='ALERT')};
  const waiting=validDigest(previous?.digest)?previous.digest:{last:null,items:[]},items=[...waiting.items,...events.filter(e=>e.channel==='DIGEST')].slice(-1000);
- snapshot.digest={last:waiting.last,items};
+ const unnamed=(Array.isArray(waiting.unnamed)?waiting.unnamed:[]).filter(key=>alerts[key]?.open);
+ snapshot.digest={last:waiting.last,items,...(unnamed.length?{unnamed}:{})};
  if(digestDue(waiting,now)){
   // At most one digest a day, and only with a drop to report. Recoveries alone wait for the next one.
-  const send=items.some(isDrop);snapshot.digest={last:dubaiClock(now).day,items:send?[]:items};if(send)snapshot.digestItems=items;
+  const send=items.some(isDrop);snapshot.digest={...snapshot.digest,last:dubaiClock(now).day,items:send?[]:items};if(send)snapshot.digestItems=items;
  }
  // Optional audit must never displace the established emergency snapshot byte budget.
  if(Buffer.byteLength(JSON.stringify(snapshot))>500000)for(const row of rows)delete row.audit;

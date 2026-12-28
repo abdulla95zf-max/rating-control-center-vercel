@@ -25,7 +25,7 @@ Detection is unchanged. These rules decide what is announced and where (`src/ser
 - **Corrections:** a revised baseline is recalculated only when all seven reference days are valid; up to five earlier totals are kept. If the announced drop no longer holds, one correction is sent, not a recovery. A late day directly before the last processed day is replayed; an older late day only enters the averages.
 - **Duplicates and retry:** event IDs come from source, branch, start date and type; the digest ID from its Dubai date. A scan whose state was not saved is repeated with the same IDs. If that day's digest was already queued, items it did not hold wait for the next one. A failed send stays `UNKNOWN` and is never repeated.
 
-State is saved in `orderEmergencies.alerts` and `.digest` of the watchdog JSON; no table or schedule changes. Earlier code ignores these fields. After a rollback it can send one own message for each low-volume drop still open.
+State is saved in `orderEmergencies.alerts` and `.digest` of the watchdog JSON; no table or schedule changes. Earlier code ignores these fields. **Rollback guard:** after the real messages are queued, each open drop these rules already dealt with is recorded in the outbox under the identity the earlier code would use, as `SENT` with the body `ROLLBACK_GUARD`, so a rollback does not announce it again. A real message with the same identity replaces the marker. Drops not told yet (waiting for the digest, or only counted by a full digest) and recoveries are never marked. After a rollback the earlier rules still apply: they can send their own recovery messages and announce drops that open afterwards.
 
 ## Sources and scope
 

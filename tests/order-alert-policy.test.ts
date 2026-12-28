@@ -1,7 +1,8 @@
 import test from 'node:test';import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
 import {PGlite} from '@electric-sql/pglite';
 import {evaluateEmergencySnapshot,calendarDay,validEmergencySnapshot,type EmergencySnapshot,type OrderSeries} from '../src/services/order-emergency-policy.ts';
-import {emergencyEvents,digestEvent,queueEmergencyEvents,drainEmergencyEvents} from '../src/services/order-emergency-notifications.ts';
+import {emergencyEvents,digestEvent,queueEmergencyEvents,drainEmergencyEvents,rollbackGuard} from '../src/services/order-emergency-notifications.ts';
 import {alertBody,digestBody,digestDue,digestLimit,pendingZero,volumeBefore,type AlertEvent} from '../src/services/order-alert-policy.ts';
 import {runWatchdog,type WatchdogStore} from '../src/services/collector-watchdog.ts';
 import {readEmergencySeries} from '../src/services/order-emergency-reader.ts';
@@ -132,23 +133,23 @@ test('digest: from 10:30 Dubai, once a day, only with a drop; recoveries wait',(
 const outbox=async(run:(db:any,rows:()=>Promise<{id:string;body:string;status:string}[]>)=>Promise<void>)=>{const pg=new PGlite();try{await run({query:async(q:any)=>pg.query(q.text,q.values)},async()=>(await pg.query<any>('SELECT id,body,status FROM dashboard_order_emergency_notifications ORDER BY created_at,id')).rows);}finally{await pg.close();}};
 test('no duplicates when a scan is repeated or its state was not saved; nothing new is lost',()=>outbox(async(db,rows)=>{
  const v=[...n(20,6),1] as V[],big=(x:V[])=>series(x,'8'),before=evaluateEmergencySnapshot([...small(2,n(20,6)),big(n(20,12))],at(19,9));
- const waiting=evaluateEmergencySnapshot([...small(2,v),big([...n(20,12),1])],at(20,9),before);await queueEmergencyEvents(waiting,before,db);assert.equal((await rows()).length,1);
- const first=evaluateEmergencySnapshot([...small(2,v),big([...n(20,12),1])],at(20,10,30),waiting);await queueEmergencyEvents(first,waiting,db);assert.equal((await rows()).length,2);
+ const waiting=evaluateEmergencySnapshot([...small(2,v),big([...n(20,12),1])],at(20,9),before);await queueEmergencyEvents(waiting,before,db);assert.equal((await real(rows)).length,1);
+ const first=evaluateEmergencySnapshot([...small(2,v),big([...n(20,12),1])],at(20,10,30),waiting);await queueEmergencyEvents(first,waiting,db);assert.equal((await real(rows)).length,2);
  // The save failed after queueing: the same previous state is scanned again, now with one more branch.
  const retry=evaluateEmergencySnapshot([...small(2,v),series(v,'3'),big([...n(20,12),1])],at(20,10,45),waiting);await queueEmergencyEvents(retry,waiting,db);
- assert.equal((await rows()).length,2);assert.deepEqual(retry.digest!.items.map(e=>e.key),['talabat:3']);assert.equal(retry.digest!.last,dayAt(21));
+ assert.equal((await real(rows)).length,2);assert.deepEqual(retry.digest!.items.map(e=>e.key),['talabat:3']);assert.equal(retry.digest!.last,dayAt(21));
 }));
 test('a digest queued by a check whose state was lost does not list its items again the next day',()=>outbox(async(db,rows)=>{
  const v=[...n(20,6),1] as V[],before=evaluateEmergencySnapshot(small(2,n(20,6)),at(19,9));
  // Both drops are discovered by the very check that builds the digest, so the earlier state has never heard of them.
  const lost=evaluateEmergencySnapshot(small(2,v),at(20,10,30),before);await queueEmergencyEvents(lost,before,db);assert.equal(lost.digestItems!.length,2);
  const retry=evaluateEmergencySnapshot([...small(2,v),series(v,'3')],at(20,10,45),before);await queueEmergencyEvents(retry,before,db);
- assert.equal((await rows()).length,1);assert.deepEqual(retry.digest!.items.map(e=>e.key),['talabat:3']);
+ assert.equal((await real(rows)).length,1);assert.deepEqual(retry.digest!.items.map(e=>e.key),['talabat:3']);
 }));
 test('delivery: an uncertain send is never repeated, a long digest is sent alone, every message fits Telegram',()=>outbox(async(db,rows)=>{
  const first=evaluateEmergencySnapshot([...small(80,n(20,6)),...Array.from({length:3},(_,i)=>series(n(20,12),'b'+i))],at(19,9));
  const s=evaluateEmergencySnapshot([...small(80,[...n(20,6),1]),...Array.from({length:3},(_,i)=>series([...n(20,12),1],'b'+i))],at(20,11),first);await queueEmergencyEvents(s,first,db);
- const digest=digestEvent(s)!;assert.ok(digest.body.length<=digestLimit);assert.match(digest.body,/مورد دیگر در داشبورد/);assert.equal((await rows()).length,4);
+ const digest=digestEvent(s)!;assert.ok(digest.body.length<=digestLimit);assert.match(digest.body,/مورد دیگر در داشبورد/);assert.equal((await real(rows)).length,4);
  const sent:string[]=[];let more=true;while(more)more=(await drainEmergencyEvents(async t=>{sent.push(t);},db)).pending;
  assert.ok(sent.length>=2);assert.ok(sent.every(t=>t.length<=4096));assert.equal(sent.filter(t=>t.includes('خلاصهٔ روزانه')).length,1);assert.ok((await rows()).every(r=>r.status==='SENT'));
  const back=evaluateEmergencySnapshot([series([...n(20,12),1,12],'b0')],at(21,9),s);await queueEmergencyEvents(back,s,db);let tries=0;
@@ -165,3 +166,31 @@ test('state survives JSON storage, stays small, and older code can still read th
  assert.ok(JSON.stringify(s.alerts).length<2500);assert.equal(emergencyEvents({...s,alertEvents:[{...days([...n(20,12),1]).all[0]!,platform:'deliveroo'}],deliverooGuard:'DISABLED'}).length,0);
  assert.ok(digestBody(dayAt(25),days([...n(20,6),1,6,1]).all).includes('افت دوباره'));
 });
+// The identity the released code queues for every open drop it sees (8599b46, emergencyEvents).
+const released=(s:EmergencySnapshot,type:'OPEN'|'EXIT')=>s.rows.filter(r=>r.state===(type==='OPEN'?'EMERGENCY':'NORMAL')).map(r=>createHash('sha256').update(JSON.stringify([r.key,r.branchId,type==='OPEN'?r.startDate:s.incidents[r.key]?.startDate,type])).digest('hex'));
+const real=async(rows:()=>Promise<{id:string;body:string;status:string}[]>)=>(await rows()).filter(r=>r.body!==rollbackGuard);
+test('rollback guard: a delivered drop is not announced again; one still waiting for the digest is',()=>outbox(async(db,rows)=>{
+ const before=evaluateEmergencySnapshot(small(1,n(20,6)),at(19,9)),waiting=evaluateEmergencySnapshot(small(1,[...n(20,6),1]),at(20,9),before);
+ await queueEmergencyEvents(waiting,before,db);assert.equal((await rows()).length,0,'not told yet, so the earlier code may still announce it');
+ const sent=evaluateEmergencySnapshot(small(1,[...n(20,6),1]),at(20,10,30),waiting);await queueEmergencyEvents(sent,waiting,db);await queueEmergencyEvents(sent,waiting,db);
+ const all=await rows();assert.equal((await real(rows)).length,1);assert.equal(all.length,2);
+ assert.ok(released(sent,'OPEN').every(id=>all.some(r=>r.id===id&&r.status==='SENT')));
+ let delivered=0;await drainEmergencyEvents(async t=>{delivered++;assert.doesNotMatch(t,/ROLLBACK/);},db);await drainEmergencyEvents(async()=>{delivered++;},db);assert.equal(delivered,1);
+}));
+test('rollback guard: own alerts and recoveries are untouched, a repeated drop is marked, a real message replaces a marker',()=>outbox(async(db,rows)=>{
+ const v=[...n(20,12),1] as V[],before=evaluateEmergencySnapshot([series(n(20,12))],at(19,9)),open=evaluateEmergencySnapshot([series(v)],at(20,9),before);
+ await queueEmergencyEvents(open,before,db);assert.deepEqual((await rows()).map(r=>r.status),['PENDING']);
+ // A marker left earlier for the identity of a real message gives way to it.
+ await db.query({text:"UPDATE dashboard_order_emergency_notifications SET body=$1,status='SENT'",values:[rollbackGuard]});await queueEmergencyEvents(open,before,db);
+ assert.deepEqual((await rows()).map(r=>[r.status,r.body!==rollbackGuard]),[['PENDING',true]]);
+ const back=evaluateEmergencySnapshot([series([...v,12])],at(21,9),open);await queueEmergencyEvents(back,open,db);
+ assert.equal((await real(rows)).length,2);const marked=new Set((await rows()).filter(r=>r.body===rollbackGuard).map(r=>r.id));assert.ok(released(back,'EXIT').length&&released(back,'EXIT').every(id=>!marked.has(id)),'a recovery is never marked');
+ const again=evaluateEmergencySnapshot([series([...v,12,1])],at(22,9),back);await queueEmergencyEvents(again,back,db);
+ assert.equal((await real(rows)).length,3);const ids=(await rows()).map(r=>r.id);assert.ok(released(again,'OPEN').every(id=>ids.includes(id)),'the repeated drop is also marked under the earlier identity');
+}));
+test('rollback guard: drops a full digest only counted stay unmarked in later scans',()=>outbox(async(db,rows)=>{
+ const many=(v:V[])=>small(80,v),before=evaluateEmergencySnapshot(many(n(20,6)),at(19,9)),sent=evaluateEmergencySnapshot(many([...n(20,6),1]),at(20,11),before);
+ await queueEmergencyEvents(sent,before,db);const named=(await rows()).filter(r=>r.body===rollbackGuard).length;assert.ok(named>0&&named<80);
+ const later=evaluateEmergencySnapshot(many([...n(20,6),1]),at(20,13),sent);await queueEmergencyEvents(later,sent,db);
+ assert.equal((await rows()).filter(r=>r.body===rollbackGuard).length,named);assert.equal(later.digest!.unnamed!.length,80-named);
+}));

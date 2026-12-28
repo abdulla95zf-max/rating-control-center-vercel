@@ -12,7 +12,8 @@ export type AlertIncident={start:string;last:string;from:string;total:number;day
 type Core={done?:string;orders?:number;open?:AlertIncident;kept?:AlertIncident&{until:string};zero?:{first:string;last:string;count:number;sent?:true}};
 export type AlertState=Core&{branchId:string;lineage:string;before?:Core;seen:string[]};
 export type AlertEvent={id:string;type:AlertType;channel:AlertChannel;key:string;platform:EmergencyPlatform;name:string;date:string;start:string;orders:number;baseline:number|null;mean:number|null;validDays:number;ended?:string};
-export type DigestQueue={last:string|null;items:AlertEvent[]};
+/** `unnamed`: sources whose open drop a full digest only counted, without naming them. */
+export type DigestQueue={last:string|null;items:AlertEvent[];unnamed?:string[]};
 
 const DAY=86400000,next=(d:string,n:number)=>new Date(Date.parse(d+'T00:00:00Z')+n*DAY).toISOString().slice(0,10);
 const severe=(orders:number,total:number)=>orders*35<=total; // >=80% below total/7, exact integers
