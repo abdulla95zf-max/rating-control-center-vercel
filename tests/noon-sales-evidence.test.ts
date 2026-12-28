@@ -157,3 +157,39 @@ test('the page renders a period read from other reports, in every tab, with its 
   assert.match(node.innerHTML,/Not available for this period/,view);assert.doesNotMatch(node.innerHTML,/Top sellers|does not reconcile|Source update times|Rider wait distribution/,view);
  }
 });
+
+const growthPage=()=>{
+ const context:any={globalThis:{} as any,document:{getElementById:()=>null},escapeHtml:(v:any)=>String(v),formatTime:(v:string)=>v};
+ vm.createContext(context);const code=fs.readFileSync(new URL('../public/growth.js',import.meta.url),'utf8');
+ // Only the constants and pure Noon helpers; the rest of the page needs a DOM.
+ const part=(from:string,to:string)=>code.slice(code.indexOf(from),code.indexOf(to));
+ vm.runInContext(part('const grEsc','function grRecommendationCard')+part('// Noon only: its figures','function grRows(platform){')+';globalThis.out={coverage:grNoonCoverage,excluded:grExcludedRow};',context);
+ return context.globalThis.out??context.out;
+};
+
+test('Growth keeps confirmed orders of an unranked branch and names the missing metric, period and source',async()=>{
+ const spec=(from:string,to:string,observedAt:string,patch?:any)=>({from,to,observedAt,...(patch?{patch}:{})});
+ await put([spec('2026-12-07','2026-12-13','2026-12-14T06:00:00.000Z',[{revenue:0}]),spec('2026-11-30','2026-12-06','2026-12-07T06:00:00.000Z')].map(row));
+ const now=Date.parse('2026-12-15T08:00:00Z'),log:string[]=[];
+ const data=await readNoonPerformance(database(log),{startDate:'2026-12-07',endDate:'2026-12-13'},now),reads=log.length;
+ const growth:any=readNoonGrowth(data,new Date(now)),page=growthPage(),r=growth.rows.find((x:any)=>x.current.orders>0);
+ assert.equal(log.length,reads);assert.equal(r.eligible,false);assert.equal(r.reason,'METRICS_MISSING');assert.equal(r.delta,null);assert.equal(r.current.sales,null);
+ const line=page.excluded(growth,{...r,displayName:'B'});
+ assert.ok(line.includes(`Orders ${r.current.orders} (previous ${r.previous.orders})`));assert.match(line,/Not confirmed: current-week sales</);assert.match(line,/Sales — \(previous [\d,]+ AED\)/);
+ const box=page.coverage(growth,growth.rows);
+ assert.match(box,/Current-week orders<\/strong> 22 of 22 branches · Noon/);assert.match(box,/Current-week sales<\/strong> 0 of 22 branches · not confirmed/);assert.match(box,/Previous-week sales<\/strong> 22 of 22 branches/);
+ // A branch user: counts follow the visible rows only, and no reason about other outlets travels with them.
+ const previous=process.env.DATABASE_URL;process.env.DATABASE_URL='test';
+ try{
+  const code=Object.keys(noonScope)[0]!,user={id:'u',username:'u',displayName:'U',role:'branch_manager',scopes:[{type:'branch' as const,key:'mine'}],mustChangePassword:false,isOwner:false};
+  const scoped=await scopeNoonPerformance(data,user as any,async(input:any[])=>new Map(input.map(x=>[x.sourceType+'\0'+x.sourceId,{id:x.sourceId.endsWith(code)?'mine':'other',canonicalKey:'none',brand:'B',branch:'T',displayName:'T',active:true}])));
+  const own:any=readNoonGrowth(scoped,new Date(now)),text=page.coverage(own,own.rows)+page.excluded(own,{...own.rows[0],displayName:'B'});
+  assert.equal(own.rows.length,1);assert.match(text,/of 1 branches/);assert.ok(!/22|ZERO_REVENUE|NO_ELIGIBLE/.test(JSON.stringify(own.evidence)+text.replace(/\d{4}-\d\d-\d\dT[\d:.]+Z/g,'')));
+ }finally{if(previous===undefined)delete process.env.DATABASE_URL;else process.env.DATABASE_URL=previous;}
+});
+
+test('an unfinished Noon period shows no figures as confirmed, and other platforms are unchanged',()=>{
+ const page=growthPage(),r={displayName:'B',reason:'PERIOD_INCOMPLETE',current:{sales:5,orders:1},previous:{sales:4,orders:1}};
+ assert.match(page.excluded({platform:'noon'},r),/Orders — \(previous —\)/);
+ assert.equal(page.coverage({platform:'keeta'},[r]),'');assert.match(page.excluded({platform:'keeta'},r),/<span>Current sales 5 AED<\/span>/);
+});
