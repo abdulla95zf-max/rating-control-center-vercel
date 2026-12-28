@@ -1,3 +1,4 @@
+import {confirmKeetaShops} from './keeta-order-evidence.ts';
 import {aggregateKeetaCoverage} from './keeta-account-merge.ts';
 import {COVERAGE_DATASETS,validatedBrandCoverage,validatedDatasetCoverage} from './keeta-dataset-coverage.ts';
 
@@ -24,7 +25,7 @@ function branchCoverage(shops:any[],itemsByShop:any[]|undefined){
 /** Filter every branch dataset together; unique brand customers cannot be summed
  * or reconstructed from a subset of stores. */
 export function scopeKeetaSnapshot(snapshot:any,allowedIds:ReadonlySet<string>,visibleMissing:ReadonlySet<string>=new Set()){
- const shops=snapshot.shops.filter((shop:any)=>allowedIds.has(String(shop.shopId)));
+ const shops=confirmKeetaShops<any>(snapshot.shops.filter((shop:any)=>allowedIds.has(String(shop.shopId))));
  const effectiveIds=new Set(shops.map((shop:any)=>String(shop.shopId)));
  const restricted=shops.length<snapshot.shops.length,completeSnapshot=!restricted&&shops.length>0;
  const accountReports=(snapshot.accountReports??[]).filter((a:any)=>Array.isArray(a.shopIds)&&a.shopIds.length&&a.shopIds.every((id:string)=>effectiveIds.has(String(id))));
@@ -40,8 +41,9 @@ export function scopeKeetaSnapshot(snapshot:any,allowedIds:ReadonlySet<string>,v
  const accountCoverage=snapshot.accountCoverage&&{completeness:'UNKNOWN',included:snapshot.accountReports?holders.map(a=>a.accountKey):shops.length?single:[],
   missing:(snapshot.accountCoverage.missing??[]).filter((key:string)=>visibleMissing.has(key))};
  const datasetCoverage=coverageView(snapshot,shops,accountReports,oneAccount,brandScopeAvailable);
+ const earlier=(snapshot.earlierDetail??[]).filter((row:any)=>effectiveIds.has(String(row.shopId))),earlierDetail=earlier.length?{earlierDetail:earlier}:{};
  if(!restricted){
-  const result={...snapshot,shops,customers,coverage:oneAccount?oneAccount.coverage:snapshot.coverage,items,itemsByShop,brandScopeAvailable,coverageView:datasetCoverage};
+  const result={...snapshot,shops,customers,coverage:oneAccount?oneAccount.coverage:snapshot.coverage,items,itemsByShop,brandScopeAvailable,coverageView:datasetCoverage,...earlierDetail};
   delete result.datasetCoverage;
   if(snapshot.accountReports)result.accountReports=withoutCoverage(accountReports);
   if(accountCoverage)result.accountCoverage=accountCoverage;
@@ -54,6 +56,6 @@ export function scopeKeetaSnapshot(snapshot:any,allowedIds:ReadonlySet<string>,v
  const observedAt=!attributable?null:snapshot.accountReports?holders.map(a=>a.observedAt).sort()[0]??null:snapshot.observedAt??null;
  const coverage=wholeAccounts?(holders.length===1?holders[0].coverage:aggregateKeetaCoverage(holders)):branchCoverage(shops,snapshot.itemsByShop);
  const period=Object.fromEntries(['version','platform','period','periodFrom','periodTo','comparisonFrom','comparisonTo'].filter(key=>key in snapshot).map(key=>[key,snapshot[key]]));
- return {...period,observedAt,shops,customers:{pay:customers.pay??[],frequency:customers.frequency??[],conversion:customers.conversion??[],byShop},items,itemsByShop,coverage,brandScopeAvailable,coverageView:datasetCoverage,
+ return {...period,observedAt,shops,customers:{pay:customers.pay??[],frequency:customers.frequency??[],conversion:customers.conversion??[],byShop},items,itemsByShop,coverage,brandScopeAvailable,coverageView:datasetCoverage,...earlierDetail,
   ...(snapshot.accountReports?{accountReports:withoutCoverage(accountReports)}:{}),...(accountCoverage?{accountCoverage}:{})} as any;
 }

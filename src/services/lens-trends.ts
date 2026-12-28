@@ -59,7 +59,7 @@ export async function attachSnapshotTrends(data:any,db:any){
      FROM keeta_performance_snapshots s WHERE period_to=ANY($1::date[]) AND period_to-period_from=6
      ORDER BY coalesce(to_jsonb(s)->>'account_key','kabab-fareej'),period_from,period_to,observed_at DESC,run_id DESC)
      SELECT period_from::text AS "from",period_to::text AS "to",observed_at::text AS "observedAt",run_id::text AS revision,account_key AS account,
-      'KEETA;'||(shop->>'shopId') AS identity,shop->'business'->>'shop_income' AS sales,shop->'business'->>'shop_valid_order_num' AS orders
+      'KEETA;'||(shop->>'shopId') AS identity,shop->'business'->>'shop_income' AS sales,CASE WHEN shop->'orderCard'->>'version'='1' AND shop->'orderCard'->>'state' IN ('BLANK_CARD','FETCH_FAILED','UNKNOWN') AND shop->'business'->>'shop_valid_order_num'='0' THEN NULL ELSE shop->'business'->>'shop_valid_order_num' END AS orders
      FROM latest CROSS JOIN LATERAL jsonb_array_elements(payload->'shops') shop
      WHERE 'KEETA;'||(shop->>'shopId')=ANY($2::text[]) AND payload->>'periodFrom'=period_from::text AND payload->>'periodTo'=period_to::text LIMIT 2001`:
     `WITH latest AS (SELECT DISTINCT ON (period_from,period_to) * FROM noon_performance_snapshots

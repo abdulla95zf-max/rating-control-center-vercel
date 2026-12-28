@@ -107,3 +107,10 @@ Each saved Noon snapshot is judged only by its own `observedAt` against a period
 - `AFTER_PERIOD_END` is a time condition only. It does not verify that Noon data is final or complete.
 - A dashboard request is reported or cached as `COMPLETE` only when the newest saved snapshot of exactly that period was complete and ready when it was observed (from 09:30 Dubai for the previous day, every configured outlet). The snapshot row and its payload must name the same observation time and it must not be in the future; there is no clock-skew allowance. Otherwise a finished request is reported as `FAILED` with `EVIDENCE_NOT_CONFIRMED` and the page says the figures are not confirmed yet. Saved figures stay visible. If the status or the check itself cannot be read, the status is `UNKNOWN` (`STATUS_UNAVAILABLE` or `EVIDENCE_UNAVAILABLE`) and the page is still served; a new request is never answered from cache when its check fails. No collection or extra request is triggered.
 - Talabat and Keeta rules are unchanged.
+
+## Keeta saved reports: order card and cached answers
+
+- `shops[].orderCard = {version:1,source,state}` comes from the collector. A 0 with state `BLANK_CARD`, `FETCH_FAILED` or `UNKNOWN` is read as unknown in tables, totals, Growth, Lens trends and Daily Orders. A 0 is confirmed only by `CONFIRMED_ZERO` or a ranked row.
+- Reports saved without the field keep their values; such a 0 is labelled `unconfirmed` and is not reclassified.
+- A manual request is answered from a saved report only when it is fresh and settled, no card is unproven, and branch customer and item data were received. Reports without dataset coverage are also rejected after any later `DAY_SECONDARY_*` failure. Manual requests keep the existing lock, pending deduplication and 12 / 6 / 3 limits.
+- Only the main account can be requested from the dashboard. The scheduler's settlement rule is unchanged and does not read the card state.

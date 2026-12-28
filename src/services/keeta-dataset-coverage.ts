@@ -12,6 +12,8 @@ export type BrandCoverage=Record<CoverageDataset,{state:CoverageState;reasons?:s
 export type ShopCoverage={shopId:string}&Record<CoverageDataset,CoverageState>&{reasons?:Partial<Record<CoverageDataset,string[]>>};
 export interface DatasetCoverage{version:1;shops:ShopCoverage[];brand?:BrandCoverage;}
 
+/** Received from the portal: with data, or confirmed to have none. */
+export const receivedState=(state:unknown)=>state==='AVAILABLE'||state==='EMPTY';
 const plain=(v:unknown):v is Record<string,unknown>=>Boolean(v)&&typeof v==='object'&&!Array.isArray(v);
 const onlyKeys=(v:Record<string,unknown>,keys:readonly string[])=>Object.keys(v).every(k=>keys.includes(k));
 const state=(v:unknown,allowUnknown:boolean):CoverageState|undefined=>(STORED_STATES as readonly unknown[]).includes(v)||allowUnknown&&v==='UNKNOWN'?v as CoverageState:undefined;
