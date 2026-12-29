@@ -1,9 +1,9 @@
 import test from 'node:test';import assert from 'node:assert/strict';import fs from 'node:fs';import vm from 'node:vm';
 function core(document?:any){const c:any={Intl,Date,...(document?{document}:{})};vm.createContext(c);vm.runInContext(fs.readFileSync('public/data-trust.js','utf8'),c);return c.DataTrust;}
 test('rating confidence retains source-specific times, missing ratings and carried-forward provenance',()=>{
- const api=core(),rows=api.ratingRows({ratings:[{platform:'talabat',rating:0,timestamp:'2026-11-01T00:00:00Z',carriedForward:true},{platform:'talabat',rating:4.4,timestamp:'2026-11-03T00:00:00Z'},{platform:'noon',rating:3.9}],platforms:[{platform:'talabat',state:'SUCCESS',syncTimestamp:'2026-11-04T00:00:00Z'},{platform:'noon',state:'ERROR',syncTimestamp:null}]},(p:any)=>p.platform==='talabat'?'LIVE':'ERROR');
- assert.equal(rows[0].usable,1);assert.equal(rows[0].count,2);assert.equal(rows[0].carried,1);assert.equal(rows[0].oldest,'2026-11-01T00:00:00Z');assert.equal(rows[1].observedAt,null);
- const html=api.render(rows);assert.match(html,/Ratings.*1\/2/s);assert.match(html,/carried-forward/);assert.match(html,/Read failed/);assert.doesNotMatch(html,/All branches complete/);
+ const api=core(),rows=api.ratingRows({ratings:[{platform:'keeta',rating:0,timestamp:'2026-11-01T00:00:00Z',carriedForward:true},{platform:'keeta',rating:4.4,timestamp:'2026-11-03T00:00:00Z'},{platform:'noon',rating:3.9}],platforms:[{platform:'keeta',state:'SUCCESS',syncTimestamp:'2026-11-04T00:00:00Z'},{platform:'noon',state:'ERROR',syncTimestamp:null}]},(p:any)=>p.platform==='keeta'?'LIVE':'ERROR');
+ assert.equal(rows[0].usable,1);assert.equal(rows[0].count,2);assert.equal(rows[0].coverage.old,1);assert.equal(rows[0].oldest,'2026-11-01T00:00:00Z');assert.equal(rows[1].observedAt,null);
+ const html=api.render(rows);assert.match(html,/Rated in latest run: 1 · Older observation: 1/);assert.match(html,/Read failed/);assert.doesNotMatch(html,/All branches complete/);
 });
 test('comparison confidence separates valid zero, missing periods, service-only data and small samples',()=>{
  const api=core(),row=(eligible:boolean,current:any,previous:any,reason?:string)=>({eligible,current,previous,reason});

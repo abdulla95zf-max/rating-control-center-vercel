@@ -604,7 +604,7 @@ async function openCloudStore(group,range='30d',historyPlatform=state.tab) {
       <header>${platformLogoHtml(row.platform)}${statusHtml(row.status)}</header>
       <div class="cloud-detail-rating">${formatRating(row.rating)}</div>
       <dl><div><dt>Reviews</dt><dd>${formatNumber(row.reviewCount)}</dd></div><div><dt>One-star</dt><dd>${formatNumber(row.oneStarCount)}</dd></div>
-      <div><dt>Observed</dt><dd>${escapeHtml(formatTime(row.timestamp))}</dd></div><div><dt>Freshness</dt><dd>${row.carriedForward?'Carried forward':'Latest observation'}</dd></div></dl>
+      <div><dt>Observed</dt><dd>${escapeHtml(formatTime(row.timestamp))}</dd></div><div><dt>Freshness</dt><dd>${globalThis.DataTrust?.missedRun(row,state.cloudResponse?.platforms.find(p=>p.platform===row.platform))?'Not in latest run':row.carriedForward?'Carried forward':globalThis.DataTrust?.lateAccount(row,state.cloudResponse?.platforms.find(p=>p.platform===row.platform),cloudHealth)?'Older observation':'Latest observation'}</dd></div></dl>
     </article>`).join('')}</section>
     <section class="history-placeholder"><strong>Rating history</strong><p>Loading saved snapshots…</p></section>`;
   const historyRows=group.rows.filter(row=>['talabat','keeta','noon','deliveroo'].includes(row.platform)),historyRow=historyRows.find(row=>row.platform===historyPlatform)||historyRows.find(row=>row.platform==='talabat')||historyRows.find(row=>row.platform==='noon')||historyRows[0];
