@@ -42,7 +42,7 @@
    }
    const notes=[];
    if(data.failed?.length){const note=document.createElement('p');note.setAttribute('role','status');note.textContent='Read failed: '+data.failed.join(', ');notes.push(note);}
-   if(anyProvisional){const note=document.createElement('p');note.setAttribute('role','status');note.textContent='* Provisional: Deliveroo daily values are saved observations not yet verified as final. 0 is a reported zero; — means no value.';notes.push(note);}
+   if(anyProvisional){const note=document.createElement('p');note.setAttribute('role','status');note.textContent='* Provisional, not final: a saved observation that may still change (Keeta read before 07:00 Dubai the next day; all Deliveroo values). — means no value.';notes.push(note);}
    area.replaceChildren(...notes,table);
   }catch{
    if(current!==seq)return;

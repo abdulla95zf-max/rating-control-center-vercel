@@ -1,4 +1,5 @@
 import {reportRead,reportKey} from './report-read-cache.ts';
+import {provisionalOrderDay} from './provisional-orders.ts';
 import {authDatabase,canAccess} from '../auth.ts';import type {AuthUser} from '../auth.ts';
 import {registerBranchSources} from './branch-registry.ts';import {deliverooScope} from './deliveroo-scope.ts';import {validateOperations} from './deliveroo-operations-model.ts';
 type Database={query(text:any,values?:any[]):Promise<{rows:any[]}>};
@@ -9,7 +10,8 @@ async function loadReport(days:number,db:Database=authDatabase()):Promise<any>{
   if(!result.rows.length)return {state:'EMPTY',snapshot:null,errorCode:null};
   const snapshot=validateOperations(result.rows[0].payload);if(snapshot.days!==days)throw Error('OPERATIONS_INVALID');
   snapshot.rows=snapshot.rows.map((r:any)=>{const b=deliverooScope.find(b=>b.id===r.storeId)!;return {...r,brand:b.brand,location:b.location,storeName:`${b.brand} — ${b.location}`};});
-  return {state:'SUCCESS',snapshot,errorCode:null};
+  // Order counts stay as observed; none is verified as final (provisional-orders.ts).
+  return {state:'SUCCESS',snapshot,errorCode:null,ordersProvisional:provisionalOrderDay('deliveroo',snapshot.endDate,snapshot.observedAt)};
  }catch(e:any){if(e?.code==='42P01')return {state:'EMPTY',snapshot:null,errorCode:null};return {state:'ERROR',snapshot:null,errorCode:'OPERATIONS_READ_FAILED'};}
 }
 export function restrictDeliverooOperations(data:any,allowed:Set<string>){if(data.state!=='SUCCESS'||!data.snapshot)return data;const rows=data.snapshot.rows.filter((r:any)=>allowed.has(r.storeId));return {...data,snapshot:{...data.snapshot,rows,storeCount:rows.length}};}

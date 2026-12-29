@@ -6,16 +6,15 @@ import {branchLabels as labels} from './branch-display.ts';
 
 const platforms=['talabat','keeta','noon','deliveroo'] as const;
 const names={talabat:'Talabat',keeta:'Keeta',noon:'Noon',deliveroo:'Deliveroo'};
-/** Columns whose saved daily values have no verified readiness rule yet: shown, but never as final. Zero and missing stay distinct. */
-export const provisionalColumns:ReadonlySet<number>=new Set([platforms.indexOf('deliveroo')]);
 export const yesterday=(now=Date.now())=>calendarDay(dubaiDay(new Date(now)),-1);
 type Entry={id:string,brand:string,branch:string,source_type:string|null,source_id:string|null};
 export function assemble(date:string,roster:Entry[],series:(Pick<OrderSeries,'key'|'points'>&Partial<Pick<OrderSeries,'lineage'|'error'>>)[],failed:string[]=[]){
- const values=new Map<string,number|null>();
+ const values=new Map<string,number|null>(),provisional=new Set<string>();
  for(const s of validatedDailySeries(series)){
   const found=s.points.filter(p=>p.date===date),p=found.length===1?found[0]!:null;
   const usable=p?.complete;
   values.set(s.key,usable&&typeof p.orders==='number'&&Number.isSafeInteger(p.orders)&&p.orders>=0?p.orders:null);
+  if(p?.provisional&&values.get(s.key)!==null)provisional.add(s.key);
  }
  const branches=new Map<string,{record:string,group:string|null,brand:string,branch:string,sources:Map<number,string[]>}>();
  // One record is one physical branch: its approved store names the row for every platform on it.
@@ -49,7 +48,7 @@ export function assemble(date:string,roster:Entry[],series:(Pick<OrderSeries,'ke
  return {date,headers:['Brand','Branch','Talabat','Keeta','Noon','Deliveroo','Careem','Smiles'],failed,
   rows:[...rows.values()].flat().sort((a,b)=>a.brand.localeCompare(b.brand)||a.branch.localeCompare(b.branch)).map(r=>({brand:r.brand,branch:r.branch,
    counts:Array.from({length:6},(_,i)=>{const ids=r.sources.get(i);return ids?.length===1?values.get(ids[0]!)??null:null;}),
-   provisional:Array.from({length:6},(_,i)=>{const ids=r.sources.get(i);return provisionalColumns.has(i)&&ids?.length===1&&typeof values.get(ids[0]!)==='number';})}))};
+   provisional:Array.from({length:6},(_,i)=>{const ids=r.sources.get(i);return ids?.length===1&&provisional.has(ids[0]!);})}))};
 }
 /** The PDF reports current operations: stores outside them are left out of the roster, never out of saved data. */
 export const operatingRoster=(roster:Entry[],date:string)=>roster.filter(r=>{const platform=emergencySourceTypes[r.source_type as keyof typeof emergencySourceTypes];return !platform||!r.source_id||!labels.operating(platform,r.source_id,date);});

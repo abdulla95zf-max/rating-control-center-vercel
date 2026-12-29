@@ -32,7 +32,8 @@ export function dailyPdf(data:ReturnType<typeof assemble>){
    content+='0.08 0.18 0.16 rg\n';
    line(y,[r.branch,...r.counts.map((n,c)=>String(n??'—')+(n!==null&&r.provisional[c]?'*':''))]);
   });
-  label(34,27,'—  Unavailable'+(data.rows.some(r=>r.provisional.some(Boolean))?'    /    *  Provisional (Deliveroo): not verified as final':'')+(data.failed.length?'    /    Read failed: '+data.failed.join(', '):''),9);
+  label(34,27,'—  Unavailable'+(data.failed.length?'    /    Read failed: '+data.failed.join(', '):''),9);
+  if(data.rows.some(r=>r.provisional.some(Boolean)))label(34,14,'*  Provisional, not final: Keeta read before 07:00 Dubai the next day; all Deliveroo values.',9);
   objects.push('<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F 3 0 R >> >> /Contents '+(page+1)+' 0 R >>',
    '<< /Length '+content.length+' >>\nstream\n'+content+'endstream');
  }
