@@ -1,5 +1,12 @@
 name: Verify dashboard
-on: [push, pull_request]
+on:
+  push:
+    branches: [main]
+  pull_request:
+# A newer PR commit cancels the older run; every main push keeps its own run.
+concurrency:
+  group: verify-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: true
 permissions:
   contents: read
 jobs:
