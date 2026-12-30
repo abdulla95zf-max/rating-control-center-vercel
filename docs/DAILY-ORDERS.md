@@ -39,3 +39,12 @@ Requires `CRON_SECRET` (at least 32 characters), `TELEGRAM_BOT_TOKEN`, `TELEGRAM
 Each brand starts a new PDF page and repeats its heading every 34 branches.
 
 Deliveroo values are provisional: they are saved observations with no verified readiness rule yet. They are still shown (a reported `0` stays `0`; a missing, duplicate or incomplete day stays `—`), marked with `*` in the dialog and PDF, and the PDF/dialog explain the mark. This labelling does not depend on `DELIVEROO_EMERGENCY_ENABLED`. API rows carry `provisional: boolean[]` aligned with `counts`.
+
+## Provisional values
+
+`src/services/provisional-orders.ts` labels a saved order value as not final: Keeta when it was observed before 07:00 Dubai on the day after the report date (or the observation time is unknown), and every Deliveroo value until a finality rule is verified. The label follows the observation time only; an early value does not become final as days pass.
+
+- Daily Orders and the PDF keep the value and add `*` to that cell. Unknown, blank-card and unconfirmed all-zero values stay `—`.
+- Data Audit lists provisional days apart from complete and missing days; a weekly total that contains one is not reconciled (`DAILY_PERIOD_PROVISIONAL`). Snapshots saved before the label show it after the next monitor scan.
+- Deliveroo Operations marks order counts. Keeta Growth names rows whose report period was read early.
+- Alerts, baselines, Growth figures, eligibility and ranking do not read the label. Keeta Lens and weekly history are not labelled.

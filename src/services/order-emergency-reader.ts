@@ -1,4 +1,5 @@
 import {unprovenZero} from './keeta-order-evidence.ts';
+import {provisionalOrderDay} from './provisional-orders.ts';
 import {authDatabase,canAccess,type AuthUser} from '../auth.ts';
 import {hasFeature,performanceFeature} from '../feature-access.ts';
 import {branchLabels} from './branch-display.ts';
@@ -25,7 +26,8 @@ type Evidence=Pick<OrderSeries,'key'|'points'>&Partial<Pick<OrderSeries,'lineage
 export function validatedDailySeries<T extends Evidence>(series:T[]):T[]{
  const active=new Set<string>();
  const group=(s:Evidence,p:Evidence['points'][number])=>JSON.stringify([s.key.split(':')[0],s.lineage,p.date,p.revision]);
- const checked=series.map(s=>{
+ const labelled=series.map(s=>{const platform=s.key.split(':')[0]!;return platform==='keeta'||platform==='deliveroo'?{...s,points:s.points.map(p=>provisionalOrderDay(platform,p.date,p.observedAt)?{...p,provisional:true}:p)}:s;});
+ const checked=labelled.map(s=>{
   const platform=s.key.split(':')[0];
   if(platform!=='noon'&&platform!=='keeta')return s;
   const counts=new Map<string,number>();

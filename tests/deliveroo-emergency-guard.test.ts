@@ -130,7 +130,7 @@ test('Daily Orders keeps Deliveroo visible but provisional; zero, missing and in
 test('Daily Orders PDF marks provisional Deliveroo values and explains the mark only when one is shown',()=>{
  const hex=(s:string)=>Buffer.from(s.replaceAll('—','\x97'),'latin1').toString('hex');
  const pdf=dailyPdf(daily).toString('latin1');
- assert.ok(pdf.includes(hex('12*')));assert.ok(pdf.includes(hex('0*')));assert.ok(pdf.includes(hex('*  Provisional (Deliveroo): not verified as final')));
+ assert.ok(pdf.includes(hex('12*')));assert.ok(pdf.includes(hex('0*')));assert.ok(pdf.includes(hex('*  Provisional, not final: Keeta read before 07:00 Dubai the next day; all Deliveroo values.')));
  const plain=dailyPdf(assemble(day,dailyRoster.slice(0,1),[{key:'talabat:1',points:[pt(7)]}])).toString('latin1');
  assert.ok(!plain.includes(hex('*  Provisional')));
 });
